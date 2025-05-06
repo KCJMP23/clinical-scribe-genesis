@@ -43,9 +43,9 @@ export function RecentNotes() {
                         <FileText className="h-4 w-4 text-primary shrink-0" />
                         <span className="truncate">{note.title}</span>
                       </div>
-                      <div className="flex justify-between items-center text-xs text-muted-foreground pl-6">
-                        <span>{note.patient_name}</span>
-                        <span>{formatDate(note.created_at)}</span>
+                      <div className="flex flex-col xs:flex-row xs:justify-between xs:items-center text-xs text-muted-foreground pl-6">
+                        <span className="truncate">{note.patient_name}</span>
+                        <span className="text-right xs:text-left">{formatDate(note.created_at)}</span>
                       </div>
                     </Link>
                   </SidebarMenuButton>

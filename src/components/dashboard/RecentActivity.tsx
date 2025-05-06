@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 
 export function RecentActivity() {
   return (
-    <Card className="col-span-1 lg:col-span-2">
+    <Card className="h-full">
       <CardHeader>
         <CardTitle>Recent Activity</CardTitle>
         <CardDescription>
@@ -14,8 +14,8 @@ export function RecentActivity() {
       </CardHeader>
       <CardContent>
         <div className="space-y-4">
-          <div className="flex items-center gap-4 rounded-lg border p-4">
-            <div className="rounded-lg bg-primary/10 p-2">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-4 rounded-lg border p-4">
+            <div className="rounded-lg bg-primary/10 p-2 shrink-0">
               <FileText className="h-5 w-5 text-primary" />
             </div>
             <div className="flex-1 space-y-1">
@@ -24,13 +24,13 @@ export function RecentActivity() {
                 50 patient records generated with SOAP notes, H&P, and imaging reports
               </p>
             </div>
-            <Button variant="ghost" size="icon">
+            <Button variant="ghost" size="icon" className="self-start sm:self-center">
               <ArrowRight className="h-5 w-5" />
               <span className="sr-only">View details</span>
             </Button>
           </div>
-          <div className="flex items-center gap-4 rounded-lg border p-4">
-            <div className="rounded-lg bg-primary/10 p-2">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-4 rounded-lg border p-4">
+            <div className="rounded-lg bg-primary/10 p-2 shrink-0">
               <FileText className="h-5 w-5 text-primary" />
             </div>
             <div className="flex-1 space-y-1">
@@ -39,13 +39,13 @@ export function RecentActivity() {
                 25 patient records including labs, medications, and discharge summaries
               </p>
             </div>
-            <Button variant="ghost" size="icon">
+            <Button variant="ghost" size="icon" className="self-start sm:self-center">
               <ArrowRight className="h-5 w-5" />
               <span className="sr-only">View details</span>
             </Button>
           </div>
-          <div className="flex items-center gap-4 rounded-lg border p-4">
-            <div className="rounded-lg bg-primary/10 p-2">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-4 rounded-lg border p-4">
+            <div className="rounded-lg bg-primary/10 p-2 shrink-0">
               <FileText className="h-5 w-5 text-primary" />
             </div>
             <div className="flex-1 space-y-1">
@@ -54,7 +54,7 @@ export function RecentActivity() {
                 Added 5 radiology reports to existing patient records
               </p>
             </div>
-            <Button variant="ghost" size="icon">
+            <Button variant="ghost" size="icon" className="self-start sm:self-center">
               <ArrowRight className="h-5 w-5" />
               <span className="sr-only">View details</span>
             </Button>

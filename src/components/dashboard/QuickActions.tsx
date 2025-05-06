@@ -5,7 +5,7 @@ import { FileText, Copy, Download, RefreshCw } from "lucide-react";
 
 export function QuickActions() {
   return (
-    <Card className="col-span-1">
+    <Card className="h-full">
       <CardHeader>
         <CardTitle>Quick Actions</CardTitle>
         <CardDescription>
@@ -13,7 +13,7 @@ export function QuickActions() {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="space-y-4">
+        <div className="grid gap-4 grid-cols-1">
           <Button className="w-full justify-start" variant="outline">
             <FileText className="mr-2 h-4 w-4" />
             New Generation

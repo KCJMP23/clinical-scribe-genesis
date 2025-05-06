@@ -95,6 +95,22 @@
   }
   
   .page-description {
-    @apply text-muted-foreground mt-1;
+    @apply text-muted-foreground mt-1 text-sm md:text-base;
+  }
+
+  /* Add extra utility class for small screens */
+  @media (min-width: 375px) {
+    .xs\:flex-row {
+      flex-direction: row;
+    }
+    .xs\:justify-between {
+      justify-content: space-between;
+    }
+    .xs\:items-center {
+      align-items: center;
+    }
+    .xs\:text-left {
+      text-align: left;
+    }
   }
 }
