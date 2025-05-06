@@ -1,11 +1,12 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Loader2 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
 
 interface NoteGeneratorProps {
   patientId: string;
@@ -28,6 +29,44 @@ export function NoteGenerator({ patientId, onNoteGenerated, onNoteTypeChange }: 
   const [selectedNoteType, setSelectedNoteType] = useState<string>("");
   const [isGenerating, setIsGenerating] = useState(false);
   const { toast } = useToast();
+  const { user } = useAuth();
+
+  // Fetch user's default note type preference
+  useEffect(() => {
+    const fetchDefaultNoteType = async () => {
+      if (!user) return;
+      
+      try {
+        const { data, error } = await supabase
+          .from('preferences')
+          .select('generation')
+          .eq('user_id', user.id)
+          .single();
+          
+        if (data?.generation?.defaultNoteType && !error) {
+          setSelectedNoteType(data.generation.defaultNoteType);
+          if (onNoteTypeChange) {
+            onNoteTypeChange(data.generation.defaultNoteType);
+          }
+        } else {
+          // If no preference found or error, set to first note type
+          setSelectedNoteType(NOTE_TYPES[0].id);
+          if (onNoteTypeChange) {
+            onNoteTypeChange(NOTE_TYPES[0].id);
+          }
+        }
+      } catch (error) {
+        console.error("Error fetching note type preferences:", error);
+        // Set default if error
+        setSelectedNoteType(NOTE_TYPES[0].id);
+        if (onNoteTypeChange) {
+          onNoteTypeChange(NOTE_TYPES[0].id);
+        }
+      }
+    };
+    
+    fetchDefaultNoteType();
+  }, [user, onNoteTypeChange]);
 
   const handleNoteTypeChange = (value: string) => {
     setSelectedNoteType(value);
@@ -49,10 +88,26 @@ export function NoteGenerator({ patientId, onNoteGenerated, onNoteTypeChange }: 
     setIsGenerating(true);
 
     try {
+      // Get user preferences for detail level if available
+      let detailLevel = "medium"; // Default
+      
+      if (user) {
+        const { data } = await supabase
+          .from('preferences')
+          .select('generation')
+          .eq('user_id', user.id)
+          .single();
+          
+        if (data?.generation?.detailLevel) {
+          detailLevel = data.generation.detailLevel;
+        }
+      }
+      
       const { data, error } = await supabase.functions.invoke("generate-clinical-note", {
         body: {
           patientId,
           noteType: selectedNoteType,
+          detailLevel,
         },
       });
 
