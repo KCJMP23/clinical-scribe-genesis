@@ -12,7 +12,24 @@ import {
   SidebarMenuButton,
 } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
-import { History, Settings, User, File, FileText, LogOut, Calendar, Notes, Labs, Meds, Allergies, Procedures, Images, Profile, Export, Generate, Dashboard } from "lucide-react";
+import { 
+  History, 
+  Settings, 
+  User, 
+  File, 
+  FileText, 
+  LogOut, 
+  Calendar, 
+  ClipboardList, 
+  Flask, 
+  Pill, 
+  AlertCircle, 
+  Stethoscope,
+  Image, 
+  UserCircle, 
+  Download, 
+  LayoutDashboard 
+} from "lucide-react";
 
 export function AppSidebar() {
   return (
@@ -35,7 +52,7 @@ export function AppSidebar() {
               <SidebarMenuItem>
                 <SidebarMenuButton asChild>
                   <a href="/" className="flex items-center gap-3">
-                    <Dashboard className="h-5 w-5" />
+                    <LayoutDashboard className="h-5 w-5" />
                     <span>Dashboard</span>
                   </a>
                 </SidebarMenuButton>
@@ -43,7 +60,7 @@ export function AppSidebar() {
               <SidebarMenuItem>
                 <SidebarMenuButton asChild>
                   <a href="/generate" className="flex items-center gap-3">
-                    <Generate className="h-5 w-5" />
+                    <FileText className="h-5 w-5" />
                     <span>Generate</span>
                   </a>
                 </SidebarMenuButton>
