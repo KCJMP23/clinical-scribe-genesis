@@ -8,12 +8,14 @@ import { GenerationHistoryItem, GenerationJob } from "@/components/history/Gener
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
+import { useNavigate } from "react-router-dom";
 
 const History = () => {
   const [generationJobs, setGenerationJobs] = useState<GenerationJob[]>([]);
   const [loading, setLoading] = useState(true);
   const { user } = useAuth();
   const { toast } = useToast();
+  const navigate = useNavigate();
 
   useEffect(() => {
     const fetchGenerationJobs = async () => {
@@ -29,7 +31,13 @@ const History = () => {
 
         if (error) throw error;
         
-        setGenerationJobs(data || []);
+        // Map the data to ensure status is properly typed
+        const typedData = data?.map(job => ({
+          ...job,
+          status: job.status as "running" | "completed" | "failed"
+        })) || [];
+        
+        setGenerationJobs(typedData);
       } catch (error: any) {
         console.error("Error fetching generation jobs:", error.message);
         toast({
@@ -58,11 +66,19 @@ const History = () => {
           console.log('Real-time update:', payload);
           
           if (payload.eventType === 'INSERT') {
-            setGenerationJobs(prev => [payload.new as GenerationJob, ...prev]);
+            const newJob = {
+              ...payload.new,
+              status: payload.new.status as "running" | "completed" | "failed"
+            };
+            setGenerationJobs(prev => [newJob, ...prev]);
           }
           else if (payload.eventType === 'UPDATE') {
+            const updatedJob = {
+              ...payload.new,
+              status: payload.new.status as "running" | "completed" | "failed"
+            };
             setGenerationJobs(prev => 
-              prev.map(job => job.id === payload.new.id ? payload.new as GenerationJob : job)
+              prev.map(job => job.id === updatedJob.id ? updatedJob : job)
             );
           }
           else if (payload.eventType === 'DELETE') {
@@ -80,8 +96,7 @@ const History = () => {
   }, [user, toast]);
 
   const handleViewDetails = (jobId: string) => {
-    // Navigate to job details page or open a modal with details
-    console.log("View details for job:", jobId);
+    navigate(`/job/${jobId}`);
   };
 
   return (

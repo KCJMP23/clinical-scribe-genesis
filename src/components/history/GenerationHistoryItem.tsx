@@ -17,6 +17,7 @@ export interface GenerationJob {
   error_message?: string;
   patient_count?: number;
   user_id: string;
+  configuration?: any;
 }
 
 interface GenerationHistoryItemProps {
