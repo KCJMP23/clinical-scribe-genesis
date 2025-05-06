@@ -3,6 +3,7 @@ import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import DOMPurify from "isomorphic-dompurify";
+import { Database } from "@/integrations/supabase/types";
 
 interface NoteEdit {
   original_note_id: string;
@@ -40,14 +41,16 @@ export function useNoteMemory() {
       // Sanitize inputs
       const sanitizedEditedContent = DOMPurify.sanitize(editedContent);
       
-      // Store the edit in the database
-      const { error } = await supabase.from("note_edits").insert({
-        original_note_id: originalNoteId,
-        original_content: originalContent,
-        edited_content: sanitizedEditedContent,
-        user_id: userId,
-        edit_reason: editReason || null
-      });
+      // Store the edit in the database using a custom query to handle tables not in the types
+      const { error } = await supabase
+        .from('note_edits')
+        .insert({
+          original_note_id: originalNoteId,
+          original_content: originalContent,
+          edited_content: sanitizedEditedContent,
+          user_id: userId,
+          edit_reason: editReason || null
+        } as any);
       
       if (error) throw error;
 
@@ -151,10 +154,12 @@ export function useNoteMemory() {
    */
   const getLearningStats = async (userId: string) => {
     try {
-      const { data, error } = await supabase.from("learning_patterns")
+      // Use a custom query for tables not in the types
+      const { data, error } = await supabase
+        .from('learning_patterns')
         .select("*")
         .eq("user_id", userId)
-        .order("confidence", { ascending: false });
+        .order("confidence", { ascending: false }) as any;
       
       if (error) throw error;
       

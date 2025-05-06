@@ -129,6 +129,42 @@ export type Database = {
           },
         ]
       }
+      learning_patterns: {
+        Row: {
+          confidence: number
+          created_at: string
+          id: string
+          pattern_type: string
+          source_text: string
+          target_text: string | null
+          updated_at: string
+          usage_count: number
+          user_id: string
+        }
+        Insert: {
+          confidence?: number
+          created_at?: string
+          id?: string
+          pattern_type: string
+          source_text: string
+          target_text?: string | null
+          updated_at?: string
+          usage_count?: number
+          user_id: string
+        }
+        Update: {
+          confidence?: number
+          created_at?: string
+          id?: string
+          pattern_type?: string
+          source_text?: string
+          target_text?: string | null
+          updated_at?: string
+          usage_count?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       medical_notes: {
         Row: {
           author_id: string | null
@@ -213,6 +249,44 @@ export type Database = {
             columns: ["patient_id"]
             isOneToOne: false
             referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      note_edits: {
+        Row: {
+          created_at: string
+          edit_reason: string | null
+          edited_content: string
+          id: string
+          original_content: string
+          original_note_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          edit_reason?: string | null
+          edited_content: string
+          id?: string
+          original_content: string
+          original_note_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          edit_reason?: string | null
+          edited_content?: string
+          id?: string
+          original_content?: string
+          original_note_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "note_edits_original_note_id_fkey"
+            columns: ["original_note_id"]
+            isOneToOne: false
+            referencedRelation: "medical_notes"
             referencedColumns: ["id"]
           },
         ]
