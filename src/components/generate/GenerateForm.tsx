@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,6 +24,7 @@ const formSchema = z.object({
   includeImaging: z.boolean(),
   includeMedications: z.boolean(),
   includeAllergies: z.boolean(),
+  useAI: z.boolean().optional(),
 });
 
 type FormValues = z.infer<typeof formSchema>;
@@ -48,6 +48,7 @@ export function GenerateForm() {
       includeImaging: true,
       includeMedications: true,
       includeAllergies: true,
+      useAI: false,
     },
   });
 
@@ -220,6 +221,30 @@ export function GenerateForm() {
                   </FormItem>
                 )}
               />
+
+              {/* Add new AI Notes field that only appears if includeNotes is true */}
+              {form.watch("includeNotes") && (
+                <FormField
+                  control={form.control}
+                  name="useAI"
+                  render={({ field }) => (
+                    <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
+                      <div className="space-y-0.5">
+                        <FormLabel>Use AI for Notes</FormLabel>
+                        <FormDescription>
+                          Generate more realistic notes using AI
+                        </FormDescription>
+                      </div>
+                      <FormControl>
+                        <Switch
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                        />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+              )}
 
               <FormField
                 control={form.control}
