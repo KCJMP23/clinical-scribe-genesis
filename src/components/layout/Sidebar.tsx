@@ -37,6 +37,7 @@ interface RecentNote {
   title: string;
   type: string;
   created_at: string;
+  patient_id: string; // Added this property to fix the TypeScript error
   patient_name?: string;
 }
 
