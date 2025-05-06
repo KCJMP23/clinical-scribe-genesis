@@ -47,6 +47,48 @@ export type Database = {
           },
         ]
       }
+      generation_jobs: {
+        Row: {
+          completed_at: string | null
+          configuration: Json | null
+          created_at: string
+          description: string | null
+          error_message: string | null
+          id: string
+          patient_count: number | null
+          progress: number
+          status: string
+          title: string
+          user_id: string
+        }
+        Insert: {
+          completed_at?: string | null
+          configuration?: Json | null
+          created_at?: string
+          description?: string | null
+          error_message?: string | null
+          id?: string
+          patient_count?: number | null
+          progress?: number
+          status: string
+          title: string
+          user_id: string
+        }
+        Update: {
+          completed_at?: string | null
+          configuration?: Json | null
+          created_at?: string
+          description?: string | null
+          error_message?: string | null
+          id?: string
+          patient_count?: number | null
+          progress?: number
+          status?: string
+          title?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       imaging: {
         Row: {
           created_at: string | null

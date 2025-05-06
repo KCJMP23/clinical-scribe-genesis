@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from "react";
 import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/button";
-import { Plus, Filter } from "lucide-react";
+import { Plus, Filter, FileText } from "lucide-react";
 import { Link } from "react-router-dom";
 import { GenerationHistoryItem, GenerationJob } from "@/components/history/GenerationHistoryItem";
 import { supabase } from "@/integrations/supabase/client";
@@ -25,7 +25,7 @@ const History = () => {
           .from("generation_jobs")
           .select("*")
           .eq("user_id", user.id)
-          .order("created_at", { ascending: false }) as any;
+          .order("created_at", { ascending: false });
 
         if (error) throw error;
         
