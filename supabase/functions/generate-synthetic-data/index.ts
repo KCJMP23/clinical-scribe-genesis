@@ -1,10 +1,10 @@
-
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.1.0";
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL') || '';
 const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
+const syntheaServiceUrl = Deno.env.get('SYNTHEA_SERVICE_URL') || 'http://localhost:7777'; // Default local Synthea service
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -43,21 +43,42 @@ serve(async (req) => {
     
     // Create a Supabase client for storing generated data
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
-    
-    // For this simplified implementation, we'll generate mock patient data
-    // In a full implementation, this would integrate with the Synthea library
-    const patients = await generateMockPatients(requestData, supabase);
-    
-    console.log(`Generated ${patients.length} synthetic patients`);
 
-    return new Response(
-      JSON.stringify({ 
-        success: true, 
-        message: `Generated ${patients.length} patients for ${requestData.location}`,
-        patients: patients.map(p => ({ id: p.id, name: `${p.first_name} ${p.last_name}` }))
-      }),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    );
+    try {
+      // Make a call to the Synthea service
+      const syntheaResponse = await callSyntheaService(requestData);
+      
+      // Process the Synthea patients and store them in the database
+      const patients = await processSyntheaData(syntheaResponse, requestData, supabase);
+      
+      console.log(`Generated ${patients.length} synthetic patients`);
+      
+      return new Response(
+        JSON.stringify({
+          success: true,
+          message: `Generated ${patients.length} patients for ${requestData.location}`,
+          patients: patients.map(p => ({ id: p.id, name: `${p.first_name} ${p.last_name}` }))
+        }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+      
+    } catch (syntheaError) {
+      console.error('Error calling Synthea service:', syntheaError);
+      
+      // Fall back to mock data generation if Synthea service is unavailable
+      console.log('Falling back to mock data generation');
+      const patients = await generateMockPatients(requestData, supabase);
+      
+      return new Response(
+        JSON.stringify({
+          success: true,
+          fallback: true,
+          message: `Generated ${patients.length} mock patients for ${requestData.location} (Synthea unavailable)`,
+          patients: patients.map(p => ({ id: p.id, name: `${p.first_name} ${p.last_name}` }))
+        }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
 
   } catch (error) {
     console.error('Error in generate-synthetic-data function:', error);
@@ -68,11 +89,236 @@ serve(async (req) => {
   }
 });
 
+async function callSyntheaService(requestData: PatientGenerationRequest) {
+  console.log(`Calling Synthea service at ${syntheaServiceUrl}`);
+  
+  // Convert our request parameters to Synthea CLI parameters
+  const syntheaParams = {
+    population: requestData.numberOfRecords,
+    state: requestData.location.split(',')[0].trim(), // Assuming location is in format "State, Country"
+    city: requestData.location.includes(',') ? requestData.location.split(',')[1].trim() : undefined,
+    outputFormat: requestData.format.toLowerCase(),
+    exporter: requestData.format === 'FHIR' ? 'fhir_r4' : 'ccda',
+    modules: buildModulesList(requestData)
+  };
+
+  const response = await fetch(`${syntheaServiceUrl}/generate`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(syntheaParams)
+  });
+
+  if (!response.ok) {
+    throw new Error(`Synthea service returned ${response.status}: ${await response.text()}`);
+  }
+
+  return await response.json();
+}
+
+function buildModulesList(requestData: PatientGenerationRequest): string[] {
+  // Define which modules to include based on user selections
+  const modules = ['core'];
+  
+  if (requestData.includeLabs) {
+    modules.push('labs');
+  }
+  
+  if (requestData.includeImaging) {
+    modules.push('imaging');
+  }
+  
+  if (requestData.includeMedications) {
+    modules.push('medications');
+  }
+  
+  if (requestData.includeAllergies) {
+    modules.push('allergies');
+  }
+  
+  return modules;
+}
+
+async function processSyntheaData(syntheaResponse: any, requestData: PatientGenerationRequest, supabase: any) {
+  const patients = [];
+  
+  // Process the FHIR or CCDA data from Synthea
+  // This is a simplified version - a real implementation would parse the FHIR/CCDA structure
+  for (const patientData of syntheaResponse.patients || []) {
+    try {
+      // Extract basic patient information from the Synthea response
+      const patientInfo = extractPatientInfo(patientData, requestData.format);
+      
+      // Insert the patient into the database
+      const { data: patient, error } = await supabase
+        .from('patients')
+        .insert({
+          first_name: patientInfo.firstName,
+          last_name: patientInfo.lastName,
+          gender: patientInfo.gender,
+          date_of_birth: patientInfo.birthDate,
+          mrn: patientInfo.mrn
+        })
+        .select()
+        .single();
+      
+      if (error) {
+        console.error('Error creating patient:', error);
+        continue;
+      }
+      
+      patients.push(patient);
+      
+      // Process additional data based on the user's selections
+      if (patient.id) {
+        if (patientInfo.conditions && patientInfo.conditions.length > 0) {
+          await processConditions(patient.id, patientInfo.conditions, supabase);
+        }
+        
+        if (requestData.includeMedications && patientInfo.medications && patientInfo.medications.length > 0) {
+          await processMedications(patient.id, patientInfo.medications, supabase);
+        }
+        
+        if (requestData.includeLabs && patientInfo.labs && patientInfo.labs.length > 0) {
+          await processLabs(patient.id, patientInfo.labs, supabase);
+        }
+        
+        if (requestData.includeImaging && patientInfo.imaging && patientInfo.imaging.length > 0) {
+          await processImaging(patient.id, patientInfo.imaging, supabase);
+        }
+        
+        if (requestData.includeNotes && patientInfo.encounters && patientInfo.encounters.length > 0) {
+          await generatePatientNotes(patient.id, patientInfo, supabase);
+        }
+      }
+    } catch (error) {
+      console.error('Error processing Synthea patient data:', error);
+    }
+  }
+  
+  return patients;
+}
+
+function extractPatientInfo(patientData: any, format: string): any {
+  // This is a simplified extraction function
+  // In a real implementation, this would properly parse FHIR or CCDA structures
+  
+  if (format === 'FHIR') {
+    // Extract from FHIR format
+    return {
+      firstName: patientData.name?.[0]?.given?.[0] || 'Unknown',
+      lastName: patientData.name?.[0]?.family || 'Unknown',
+      gender: patientData.gender || 'unknown',
+      birthDate: patientData.birthDate || new Date().toISOString().split('T')[0],
+      mrn: patientData.identifier?.[0]?.value || `MRN${Math.floor(100000 + Math.random() * 900000)}`,
+      conditions: patientData.conditions || [],
+      medications: patientData.medications || [],
+      labs: patientData.observations || [],
+      imaging: patientData.imaging || [],
+      encounters: patientData.encounters || []
+    };
+  } else {
+    // Extract from CCDA format (simplified)
+    return {
+      firstName: patientData.name?.given || 'Unknown',
+      lastName: patientData.name?.family || 'Unknown',
+      gender: patientData.gender || 'unknown',
+      birthDate: patientData.birthDate || new Date().toISOString().split('T')[0],
+      mrn: patientData.id || `MRN${Math.floor(100000 + Math.random() * 900000)}`,
+      conditions: patientData.conditions || [],
+      medications: patientData.medications || [],
+      labs: patientData.results || [],
+      imaging: patientData.imaging || [],
+      encounters: patientData.encounters || []
+    };
+  }
+}
+
+async function processConditions(patientId: string, conditions: any[], supabase: any) {
+  for (const condition of conditions) {
+    try {
+      const conditionData = {
+        patient_id: patientId,
+        name: condition.code?.text || condition.display || 'Unknown Condition',
+        status: condition.clinicalStatus?.coding?.[0]?.code || 'active',
+        onset_date: condition.onsetDateTime || new Date().toISOString().split('T')[0]
+      };
+      
+      await supabase.from('conditions').insert(conditionData);
+    } catch (error) {
+      console.error('Error processing condition:', error);
+    }
+  }
+}
+
+async function processMedications(patientId: string, medications: any[], supabase: any) {
+  for (const medication of medications) {
+    try {
+      const medicationData = {
+        patient_id: patientId,
+        name: medication.medicationCodeableConcept?.text || medication.display || 'Unknown Medication',
+        dosage: medication.dosage?.[0]?.text || 'Standard dose',
+        frequency: medication.dosage?.[0]?.timing?.code?.text || 'As directed',
+        start_date: medication.authoredOn || new Date().toISOString().split('T')[0],
+        end_date: medication.status === 'completed' ? new Date().toISOString().split('T')[0] : null,
+        active: medication.status === 'active'
+      };
+      
+      await supabase.from('medications').insert(medicationData);
+    } catch (error) {
+      console.error('Error processing medication:', error);
+    }
+  }
+}
+
+async function processLabs(patientId: string, labs: any[], supabase: any) {
+  for (const lab of labs) {
+    try {
+      if (!lab.code || lab.category?.[0]?.coding?.[0]?.code !== 'laboratory') {
+        continue; // Skip if not a lab observation
+      }
+      
+      const labData = {
+        patient_id: patientId,
+        test_name: lab.code?.text || 'Unknown Test',
+        result: lab.valueQuantity ? `${lab.valueQuantity.value} ${lab.valueQuantity.unit}` : 
+                lab.valueString || 'No result',
+        reference_range: lab.referenceRange?.[0]?.text || null,
+        test_date: lab.effectiveDateTime || new Date().toISOString().split('T')[0]
+      };
+      
+      await supabase.from('labs').insert(labData);
+    } catch (error) {
+      console.error('Error processing lab result:', error);
+    }
+  }
+}
+
+async function processImaging(patientId: string, imaging: any[], supabase: any) {
+  for (const image of imaging) {
+    try {
+      const imagingData = {
+        patient_id: patientId,
+        type: image.code?.text || 'Unknown Imaging',
+        description: image.conclusion || image.report || 'No description available',
+        performed_date: image.performedDateTime || new Date().toISOString().split('T')[0],
+        image_url: null // FHIR doesn't typically include image URLs directly
+      };
+      
+      await supabase.from('imaging').insert(imagingData);
+    } catch (error) {
+      console.error('Error processing imaging:', error);
+    }
+  }
+}
+
+// Fall back to mock data generation if Synthea service is unavailable
 async function generateMockPatients(requestData: PatientGenerationRequest, supabase: any) {
   const { location, numberOfRecords } = requestData;
   const patients = [];
   
-  // Generate mock patient data
+  // This is the existing mock data generation code we're keeping as a fallback
   for (let i = 0; i < numberOfRecords; i++) {
     const gender = Math.random() > 0.5 ? 'Male' : 'Female';
     const birthYear = Math.floor(1940 + Math.random() * 60);
@@ -113,11 +359,10 @@ async function generateMockPatients(requestData: PatientGenerationRequest, supab
     
     patients.push(patient);
     
-    // If requested, generate conditions for the patient
+    // Generate additional data as requested
     if (patient.id) {
       await generatePatientConditions(patient.id, supabase);
       
-      // Generate additional data types if requested
       if (requestData.includeMedications) {
         await generatePatientMedications(patient.id, supabase);
       }
@@ -131,7 +376,13 @@ async function generateMockPatients(requestData: PatientGenerationRequest, supab
       }
       
       if (requestData.includeNotes) {
-        await generatePatientNotes(patient.id, supabase);
+        await generatePatientNotes(patient.id, { 
+          firstName: first_name, 
+          lastName: last_name, 
+          gender, 
+          birthDate: dateOfBirth,
+          mrn
+        }, supabase);
       }
     }
   }
@@ -139,6 +390,7 @@ async function generateMockPatients(requestData: PatientGenerationRequest, supab
   return patients;
 }
 
+// Keep the existing helper functions for mock data generation
 async function generatePatientConditions(patientId: string, supabase: any) {
   const commonConditions = [
     { name: 'Hypertension', status: 'Active' },
@@ -358,7 +610,7 @@ async function generatePatientImaging(patientId: string, supabase: any) {
   }
 }
 
-async function generatePatientNotes(patientId: string, supabase: any) {
+async function generatePatientNotes(patientId: string, patientInfo: any, supabase: any) {
   const noteTypes = ['SOAP Note', 'Progress Note', 'H&P', 'Discharge Summary'];
   
   // Generate 1-3 random notes

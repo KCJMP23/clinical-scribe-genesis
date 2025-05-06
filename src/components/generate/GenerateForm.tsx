@@ -2,7 +2,6 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Slider } from "@/components/ui/slider";
@@ -14,6 +13,8 @@ import { z } from "zod";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { AlertCircle } from "lucide-react";
 
 const formSchema = z.object({
   location: z.string().min(2, { message: "Location is required" }),
@@ -32,12 +33,14 @@ export function GenerateForm() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [progress, setProgress] = useState(0);
   const [generatedPatients, setGeneratedPatients] = useState<Array<{ id: string, name: string }>>([]);
+  const [usedFallback, setUsedFallback] = useState(false);
+  const [syntheaError, setSyntheaError] = useState<string | null>(null);
   const { toast } = useToast();
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      location: "Boston, MA",
+      location: "Massachusetts",
       numberOfRecords: 10,
       format: "FHIR",
       includeNotes: true,
@@ -52,6 +55,8 @@ export function GenerateForm() {
     setIsGenerating(true);
     setProgress(0);
     setGeneratedPatients([]);
+    setSyntheaError(null);
+    setUsedFallback(false);
     
     // Start progress simulation
     const interval = setInterval(() => {
@@ -80,13 +85,24 @@ export function GenerateForm() {
       setProgress(100);
       setGeneratedPatients(data.patients || []);
       
-      toast({
-        title: "Generation Complete",
-        description: `Successfully generated ${values.numberOfRecords} patient records for ${values.location}`,
-      });
+      // Check if fallback mode was used
+      if (data.fallback) {
+        setUsedFallback(true);
+        toast({
+          title: "Generation Complete (Using Fallback Mode)",
+          description: `Successfully generated ${values.numberOfRecords} patient records. Synthea integration is not available, used mock data instead.`,
+          variant: "warning",
+        });
+      } else {
+        toast({
+          title: "Generation Complete",
+          description: `Successfully generated ${values.numberOfRecords} patient records for ${values.location}`,
+        });
+      }
     } catch (error: any) {
       clearInterval(interval);
       setProgress(0);
+      setSyntheaError(error.message || "An unexpected error occurred");
       console.error("Error generating data:", error);
       
       toast({
@@ -118,10 +134,10 @@ export function GenerateForm() {
                   <FormItem>
                     <FormLabel>Location</FormLabel>
                     <FormControl>
-                      <Input placeholder="City, State" {...field} />
+                      <Input placeholder="State or City, State" {...field} />
                     </FormControl>
                     <FormDescription>
-                      Geographic location for patient demographics
+                      Geographic location for patient demographics (e.g. Massachusetts, Boston, etc)
                     </FormDescription>
                     <FormMessage />
                   </FormItem>
@@ -291,6 +307,27 @@ export function GenerateForm() {
             </div>
           </CardContent>
         </Card>
+
+        {syntheaError && (
+          <Alert variant="destructive">
+            <AlertCircle className="h-4 w-4" />
+            <AlertTitle>Error Connecting to Synthea</AlertTitle>
+            <AlertDescription>
+              {syntheaError}
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {usedFallback && (
+          <Alert variant="warning">
+            <AlertCircle className="h-4 w-4" />
+            <AlertTitle>Using Fallback Mode</AlertTitle>
+            <AlertDescription>
+              The Synthea integration is not available. Using mock data instead.
+              To use actual Synthea integration, make sure the Synthea service is running and configured.
+            </AlertDescription>
+          </Alert>
+        )}
 
         {isGenerating && (
           <Card className="frosted-panel">
