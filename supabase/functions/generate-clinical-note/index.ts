@@ -1,3 +1,4 @@
+
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.1.0";
@@ -13,7 +14,8 @@ const corsHeaders = {
 };
 
 interface NoteGenerationRequest {
-  patientId: string;
+  patientId?: string;
+  patientIds?: string[];
   noteType: string;
   templateData?: {
     conditions?: string[];
@@ -22,6 +24,7 @@ interface NoteGenerationRequest {
     labResults?: Record<string, string>;
   };
   saveToDatabase?: boolean;
+  batch?: boolean;
 }
 
 // Rate limiting setup
@@ -79,7 +82,21 @@ function validateNoteRequest(data: any): { valid: boolean, error?: string } {
     return { valid: true };
   }
   
-  // Using patient ID
+  // Using patient ID(s) - single or batch
+  if (data.batch && data.patientIds) {
+    // Batch mode validation
+    if (!Array.isArray(data.patientIds) || data.patientIds.length === 0) {
+      return { valid: false, error: "Missing or invalid patientIds array" };
+    }
+    
+    if (!data.noteType || typeof data.noteType !== 'string') {
+      return { valid: false, error: "Missing or invalid noteType" };
+    }
+    
+    return { valid: true };
+  }
+  
+  // Single patient mode
   if (!data.patientId || typeof data.patientId !== 'string' || data.patientId.length < 5) {
     return { valid: false, error: "Missing or invalid patientId" };
   }
@@ -184,13 +201,19 @@ serve(async (req) => {
       return await handleFhirBundleRequest(requestData, req, auth.userId);
     }
     
-    // Continue with standard request handling
+    // Create a Supabase client
+    const supabase = createClient(supabaseUrl, supabaseServiceKey);
+    
+    // Handle batch mode
+    if (requestData.batch && requestData.patientIds) {
+      console.log("Processing batch note generation request");
+      return await handleBatchNoteGeneration(requestData, supabase, auth.userId);
+    }
+    
+    // Continue with standard single-patient request handling
     const { patientId, noteType, templateData, saveToDatabase = true } = requestData as NoteGenerationRequest;
     
     console.log(`Generating note of type: ${noteType} for patient: ${patientId}`);
-    
-    // Create a Supabase client for fetching patient data
-    const supabase = createClient(supabaseUrl, supabaseServiceKey);
     
     // Fetch patient details
     const { data: patient, error: patientError } = await supabase
@@ -209,15 +232,114 @@ serve(async (req) => {
 
     console.log(`Patient found: ${patient.first_name} ${patient.last_name}`);
 
+    // Generate and return note
+    const noteResult = await generateNoteForPatient(patient, noteType, templateData, saveToDatabase, auth.userId, supabase);
+    
+    return new Response(
+      JSON.stringify(noteResult),
+      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    );
+
+  } catch (error) {
+    console.error('Error in generate-clinical-note function:', error);
+    return new Response(
+      JSON.stringify({ error: (error as Error).message || 'An unknown error occurred' }),
+      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    );
+  }
+});
+
+/**
+ * Handle batch note generation for multiple patients
+ */
+async function handleBatchNoteGeneration(requestData: NoteGenerationRequest, supabase: any, userId: string) {
+  try {
+    const { patientIds, noteType, templateData, saveToDatabase = true } = requestData;
+    
+    if (!patientIds || patientIds.length === 0) {
+      return new Response(
+        JSON.stringify({ error: 'No patient IDs provided for batch generation' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+    
+    console.log(`Batch generating ${noteType} notes for ${patientIds.length} patients`);
+    
+    // Fetch all patients at once
+    const { data: patients, error: patientsError } = await supabase
+      .from('patients')
+      .select('*')
+      .in('id', patientIds);
+    
+    if (patientsError) {
+      console.error('Error fetching patients for batch:', patientsError);
+      return new Response(
+        JSON.stringify({ error: `Failed to fetch patients: ${patientsError.message}` }),
+        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+    
+    console.log(`Found ${patients.length} patients for batch processing`);
+    
+    // Process each patient and collect results
+    const results = [];
+    
+    for (const patient of patients) {
+      try {
+        console.log(`Processing patient: ${patient.first_name} ${patient.last_name}`);
+        const result = await generateNoteForPatient(patient, noteType, templateData, saveToDatabase, userId, supabase);
+        
+        results.push({
+          patientId: patient.id,
+          success: result.success,
+          noteId: result.note?.id || null,
+          error: result.error || null
+        });
+        
+      } catch (error) {
+        console.error(`Error generating note for patient ${patient.id}:`, error);
+        results.push({
+          patientId: patient.id,
+          success: false,
+          noteId: null,
+          error: (error as Error).message || 'Unknown error'
+        });
+      }
+    }
+    
+    return new Response(
+      JSON.stringify({ 
+        success: true, 
+        results,
+        totalProcessed: results.length,
+        successfulNotes: results.filter((r: any) => r.success).length
+      }),
+      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    );
+    
+  } catch (error) {
+    console.error('Error in batch note generation:', error);
+    return new Response(
+      JSON.stringify({ error: (error as Error).message || 'An unknown error occurred during batch processing' }),
+      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    );
+  }
+}
+
+/**
+ * Generate a clinical note for a single patient
+ */
+async function generateNoteForPatient(patient: any, noteType: string, templateData: any, saveToDatabase: boolean, userId: string, supabase: any) {
+  try {
     // Fetch conditions if not provided
     let conditions = templateData?.conditions || [];
     if (conditions.length === 0) {
       const { data: conditionsData } = await supabase
         .from('conditions')
         .select('name, status')
-        .eq('patient_id', patientId);
+        .eq('patient_id', patient.id);
       
-      conditions = conditionsData?.map(c => `${c.name} (${c.status})`) || [];
+      conditions = conditionsData?.map((c: any) => `${c.name} (${c.status})`) || [];
     }
 
     // Fetch medications if not provided
@@ -226,10 +348,10 @@ serve(async (req) => {
       const { data: medicationsData } = await supabase
         .from('medications')
         .select('name, dosage, frequency')
-        .eq('patient_id', patientId)
+        .eq('patient_id', patient.id)
         .eq('active', true);
       
-      medications = medicationsData?.map(m => `${m.name} ${m.dosage} ${m.frequency}`) || [];
+      medications = medicationsData?.map((m: any) => `${m.name} ${m.dosage} ${m.frequency}`) || [];
     }
 
     // Calculate patient age
@@ -256,12 +378,8 @@ serve(async (req) => {
       labResults: templateData?.labResults
     };
 
-    console.log("Patient data prepared for OpenAI", JSON.stringify(patientInfo));
-
     // Create the system prompt based on note type
     const systemPrompt = getSystemPromptForNoteType(noteType, patientInfo);
-
-    console.log("Sending request to OpenAI");
     
     // Generate the note using OpenAI
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -283,15 +401,13 @@ serve(async (req) => {
     if (!response.ok) {
       const errorData = await response.json();
       console.error('OpenAI API error:', errorData);
-      return new Response(
-        JSON.stringify({ error: `OpenAI API error: ${errorData.error?.message || 'Unknown error'}` }),
-        { status: response.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
+      return { 
+        success: false, 
+        error: `OpenAI API error: ${errorData.error?.message || 'Unknown error'}` 
+      };
     }
 
     const data = await response.json();
-    console.log("Received response from OpenAI");
-    
     const generatedNote = sanitize(data.choices[0].message.content);
 
     // Create a title for the note
@@ -309,17 +425,15 @@ serve(async (req) => {
 
     // Prepare the response object with the generated note
     const noteObject = {
-      patient_id: patientId,
+      patient_id: patient.id,
       type: noteType,
       title: sanitize(title),
       content: generatedNote,
-      author_id: auth.userId, // Add the authenticated user as the author
+      author_id: userId, // Add the authenticated user as the author
     };
 
     // Only store the note in the database if requested (default: true)
     if (saveToDatabase) {
-      console.log(`Saving note with title: ${title}`);
-
       // Store the generated note in the database
       const { data: noteData, error: noteError } = await supabase
         .from('medical_notes')
@@ -329,38 +443,27 @@ serve(async (req) => {
 
       if (noteError) {
         console.error('Error saving note to database:', noteError);
-        return new Response(
-          JSON.stringify({ 
-            error: `Note generated but failed to save to database: ${noteError.message}`,
-            generatedNote  // Return the note anyway so it's not lost
-          }),
-          { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        );
+        return { 
+          success: false,
+          error: `Note generated but failed to save to database: ${noteError.message}`,
+          generatedNote
+        };
       }
 
-      console.log("Note successfully created and saved to database");
-
-      return new Response(
-        JSON.stringify({ success: true, note: noteData }),
-        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
+      return { success: true, note: noteData };
     } else {
       // Return the generated note without saving to database
-      console.log("Note generated but not saved to database (as requested)");
-      return new Response(
-        JSON.stringify({ success: true, note: noteObject }),
-        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
+      return { success: true, note: noteObject };
     }
-
+    
   } catch (error) {
-    console.error('Error in generate-clinical-note function:', error);
-    return new Response(
-      JSON.stringify({ error: (error as Error).message || 'An unknown error occurred' }),
-      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    );
+    console.error('Error generating note for patient:', error);
+    return { 
+      success: false,
+      error: (error as Error).message || 'An unknown error occurred'
+    };
   }
-});
+}
 
 /**
  * Handle FHIR bundle input for note generation

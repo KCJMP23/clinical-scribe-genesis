@@ -69,6 +69,32 @@ fetch('${apiEndpoint}', {
 .catch(error => console.error('Error:', error));
 `;
 
+  const batchExampleCode = `// Example: Generate notes for multiple patients at once
+fetch('${apiEndpoint}', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+    'Authorization': 'Bearer YOUR_SUPABASE_ANON_KEY' // or user JWT token
+  },
+  body: JSON.stringify({
+    patientIds: [
+      '123e4567-e89b-12d3-a456-426614174000',
+      '223e4567-e89b-12d3-a456-426614174001',
+      '323e4567-e89b-12d3-a456-426614174002'
+    ],
+    noteType: 'Progress Note',
+    batch: true,
+    saveToDatabase: true
+  })
+})
+.then(response => response.json())
+.then(data => {
+  console.log('Generated notes:', data.results);
+  console.log('Total successful:', data.successfulNotes);
+})
+.catch(error => console.error('Error:', error));
+`;
+
   // Authentication check for protected features
   if (!user && window.location.hash === '#ui-generator') {
     return (
@@ -168,6 +194,12 @@ fetch('${apiEndpoint}', {
                   </div>
                   
                   <div className="space-y-2">
+                    <h3 className="text-lg font-medium">Method 3: Batch generate notes for multiple patients</h3>
+                    <p>Generate the same type of note for multiple patients at once.</p>
+                    <CodeBlock code={batchExampleCode} language="javascript" />
+                  </div>
+                  
+                  <div className="space-y-2">
                     <h3 className="text-lg font-medium">Request Parameters</h3>
                     <div className="border rounded-md">
                       <table className="min-w-full divide-y">
@@ -183,6 +215,16 @@ fetch('${apiEndpoint}', {
                             <td className="px-4 py-2 font-mono text-sm">patientId</td>
                             <td className="px-4 py-2 text-sm">string</td>
                             <td className="px-4 py-2 text-sm">ID of the patient in the database (required for Method 1)</td>
+                          </tr>
+                          <tr>
+                            <td className="px-4 py-2 font-mono text-sm">patientIds</td>
+                            <td className="px-4 py-2 text-sm">string[]</td>
+                            <td className="px-4 py-2 text-sm">Array of patient IDs for batch generation (required for Method 3)</td>
+                          </tr>
+                          <tr>
+                            <td className="px-4 py-2 font-mono text-sm">batch</td>
+                            <td className="px-4 py-2 text-sm">boolean</td>
+                            <td className="px-4 py-2 text-sm">Whether to process as a batch request (set to true for Method 3)</td>
                           </tr>
                           <tr>
                             <td className="px-4 py-2 font-mono text-sm">noteType</td>
@@ -211,6 +253,7 @@ fetch('${apiEndpoint}', {
                   
                   <div className="space-y-2">
                     <h3 className="text-lg font-medium">Response Format</h3>
+                    <p className="mb-2">For single note generation:</p>
                     <pre className="bg-muted p-3 rounded-md overflow-x-auto">
                       {JSON.stringify({
                         "success": true,
@@ -222,6 +265,35 @@ fetch('${apiEndpoint}', {
                           "content": "S: Patient reports...",
                           "created_at": "2025-05-06T12:00:00.000Z"
                         }
+                      }, null, 2)}
+                    </pre>
+                    
+                    <p className="mt-4 mb-2">For batch note generation:</p>
+                    <pre className="bg-muted p-3 rounded-md overflow-x-auto">
+                      {JSON.stringify({
+                        "success": true,
+                        "results": [
+                          {
+                            "patientId": "123e4567-e89b-12d3-a456-426614174000",
+                            "success": true,
+                            "noteId": "abc-123-456",
+                            "error": null
+                          },
+                          {
+                            "patientId": "223e4567-e89b-12d3-a456-426614174001",
+                            "success": true,
+                            "noteId": "def-456-789",
+                            "error": null
+                          },
+                          {
+                            "patientId": "323e4567-e89b-12d3-a456-426614174002",
+                            "success": false,
+                            "noteId": null,
+                            "error": "Patient data incomplete"
+                          }
+                        ],
+                        "totalProcessed": 3,
+                        "successfulNotes": 2
                       }, null, 2)}
                     </pre>
                   </div>
