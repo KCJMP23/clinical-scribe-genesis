@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 interface NoteGeneratorProps {
   patientId: string;
   onNoteGenerated?: () => void;
+  onNoteTypeChange?: (noteType: string) => void;
 }
 
 const NOTE_TYPES = [
@@ -23,10 +24,17 @@ const NOTE_TYPES = [
   { id: "Echocardiogram Report", label: "Echocardiogram (Echo) Report" },
 ];
 
-export function NoteGenerator({ patientId, onNoteGenerated }: NoteGeneratorProps) {
+export function NoteGenerator({ patientId, onNoteGenerated, onNoteTypeChange }: NoteGeneratorProps) {
   const [selectedNoteType, setSelectedNoteType] = useState<string>("");
   const [isGenerating, setIsGenerating] = useState(false);
   const { toast } = useToast();
+
+  const handleNoteTypeChange = (value: string) => {
+    setSelectedNoteType(value);
+    if (onNoteTypeChange) {
+      onNoteTypeChange(value);
+    }
+  };
 
   const generateNote = async () => {
     if (!selectedNoteType) {
@@ -88,7 +96,7 @@ export function NoteGenerator({ patientId, onNoteGenerated }: NoteGeneratorProps
         <div className="flex flex-col gap-4">
           <div>
             <label className="block text-sm font-medium mb-1">Note Type</label>
-            <Select value={selectedNoteType} onValueChange={setSelectedNoteType}>
+            <Select value={selectedNoteType} onValueChange={handleNoteTypeChange}>
               <SelectTrigger className="w-full">
                 <SelectValue placeholder="Select note type" />
               </SelectTrigger>

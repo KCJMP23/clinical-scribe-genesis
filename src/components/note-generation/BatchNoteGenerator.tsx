@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -18,6 +17,7 @@ interface Patient {
 interface BatchNoteGeneratorProps {
   patients: Patient[];
   onGenerationComplete?: () => void;
+  onNoteTypeChange?: (noteType: string) => void;
 }
 
 const NOTE_TYPES = [
@@ -28,12 +28,19 @@ const NOTE_TYPES = [
   { id: "Consultation Note", label: "Consultation Note" },
 ];
 
-export function BatchNoteGenerator({ patients, onGenerationComplete }: BatchNoteGeneratorProps) {
+export function BatchNoteGenerator({ patients, onGenerationComplete, onNoteTypeChange }: BatchNoteGeneratorProps) {
   const [selectedNoteType, setSelectedNoteType] = useState<string>("");
   const [isGenerating, setIsGenerating] = useState(false);
   const [selectedPatients, setSelectedPatients] = useState<string[]>([]);
   const [completedPatients, setCompletedPatients] = useState<string[]>([]);
   const { toast } = useToast();
+
+  const handleNoteTypeChange = (value: string) => {
+    setSelectedNoteType(value);
+    if (onNoteTypeChange) {
+      onNoteTypeChange(value);
+    }
+  };
 
   const togglePatientSelection = (patientId: string) => {
     setSelectedPatients(prev => 
@@ -134,7 +141,7 @@ export function BatchNoteGenerator({ patients, onGenerationComplete }: BatchNote
         <div className="space-y-4">
           <div>
             <Label className="block text-sm font-medium mb-1">Note Type</Label>
-            <Select value={selectedNoteType} onValueChange={setSelectedNoteType}>
+            <Select value={selectedNoteType} onValueChange={handleNoteTypeChange}>
               <SelectTrigger className="w-full">
                 <SelectValue placeholder="Select note type" />
               </SelectTrigger>
