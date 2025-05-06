@@ -4,10 +4,14 @@ import { GenerateForm } from "@/components/generate/GenerateForm";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Info } from "lucide-react";
+import { Info, Lock } from "lucide-react";
 import { CodeBlock } from "@/components/CodeBlock";
+import { useAuth } from "@/contexts/AuthContext";
+import { Navigate } from "react-router-dom";
+import { Button } from "@/components/ui/button";
 
 export default function Generate() {
+  const { user } = useAuth();
   const apiEndpoint = `https://bixrhplprtjjhivcgvfs.supabase.co/functions/v1/generate-clinical-note`;
   
   const apiExampleCode = `// Example: Generate a clinical note via API
@@ -65,6 +69,38 @@ fetch('${apiEndpoint}', {
 .catch(error => console.error('Error:', error));
 `;
 
+  // Authentication check for protected features
+  if (!user && window.location.hash === '#ui-generator') {
+    return (
+      <Layout>
+        <div className="page-container">
+          <div className="page-header">
+            <h1 className="page-title">Authentication Required</h1>
+            <p className="page-description">
+              Please sign in to access the note generation features
+            </p>
+          </div>
+          
+          <div className="mt-8">
+            <Alert variant="warning">
+              <Lock className="h-4 w-4" />
+              <AlertTitle>Authentication Required</AlertTitle>
+              <AlertDescription>
+                You need to be signed in to generate and store clinical notes. This ensures proper data attribution and security.
+              </AlertDescription>
+            </Alert>
+            
+            <div className="mt-4 flex justify-center">
+              <Button onClick={() => window.location.href = '/auth'}>
+                Sign In / Register
+              </Button>
+            </div>
+          </div>
+        </div>
+      </Layout>
+    );
+  }
+
   return (
     <Layout>
       <div className="page-container">
@@ -82,6 +118,15 @@ fetch('${apiEndpoint}', {
           </TabsList>
           
           <TabsContent value="ui-generator">
+            {!user ? (
+              <Alert variant="warning">
+                <Info className="h-4 w-4" />
+                <AlertTitle>Limited Functionality</AlertTitle>
+                <AlertDescription>
+                  Sign in to save generated notes to your account and access all features.
+                </AlertDescription>
+              </Alert>
+            ) : null}
             <GenerateForm />
           </TabsContent>
           
@@ -179,6 +224,17 @@ fetch('${apiEndpoint}', {
                         }
                       }, null, 2)}
                     </pre>
+                  </div>
+
+                  <div className="p-3 border border-yellow-200 bg-yellow-50 rounded-md mt-4">
+                    <h3 className="font-medium text-yellow-800">Security Measures</h3>
+                    <ul className="mt-2 space-y-1 text-sm text-yellow-700 list-disc list-inside">
+                      <li>All requests require authentication via Supabase auth tokens</li>
+                      <li>Input validation is performed on both client and server</li>
+                      <li>Content sanitization is applied to prevent XSS attacks</li>
+                      <li>Rate limiting is enforced to prevent abuse</li>
+                      <li>All database operations use prepared statements to prevent SQL injection</li>
+                    </ul>
                   </div>
                 </CardContent>
               </Card>

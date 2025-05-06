@@ -1,7 +1,7 @@
-
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.1.0";
+import { sanitize } from "https://esm.sh/isomorphic-dompurify@1.11.0";
 
 const openAIApiKey = Deno.env.get('OPENAI_API_KEY');
 const supabaseUrl = Deno.env.get('SUPABASE_URL') || '';
@@ -24,10 +24,128 @@ interface NoteGenerationRequest {
   saveToDatabase?: boolean;
 }
 
+// Rate limiting setup
+const RATE_LIMIT = 10; // requests per minute
+const rateLimit = new Map<string, number[]>();
+
+// Helper to check rate limit for an IP
+function checkRateLimit(clientIP: string): boolean {
+  const now = Date.now();
+  const windowStart = now - 60000; // 1 minute window
+  
+  // Initialize or clean up old entries
+  if (!rateLimit.has(clientIP)) {
+    rateLimit.set(clientIP, [now]);
+    return true;
+  }
+  
+  // Filter timestamps within the current window
+  const clientTimestamps = rateLimit.get(clientIP)!.filter(time => time > windowStart);
+  
+  // If under limit, add current timestamp
+  if (clientTimestamps.length < RATE_LIMIT) {
+    clientTimestamps.push(now);
+    rateLimit.set(clientIP, clientTimestamps);
+    return true;
+  }
+  
+  return false; // Rate limit exceeded
+}
+
+// Input validation
+function validateNoteRequest(data: any): { valid: boolean, error?: string } {
+  if (!data) {
+    return { valid: false, error: "Missing request data" };
+  }
+  
+  // Using FHIR bundle
+  if (data.fhirBundle) {
+    if (!data.noteType || typeof data.noteType !== 'string') {
+      return { valid: false, error: "Missing or invalid noteType" };
+    }
+    
+    if (!data.fhirBundle.entry || !Array.isArray(data.fhirBundle.entry)) {
+      return { valid: false, error: "Invalid FHIR bundle structure" };
+    }
+    
+    const patientEntry = data.fhirBundle.entry.find(
+      (e: any) => e.resource?.resourceType === 'Patient'
+    );
+    
+    if (!patientEntry) {
+      return { valid: false, error: "No Patient resource found in FHIR bundle" };
+    }
+    
+    return { valid: true };
+  }
+  
+  // Using patient ID
+  if (!data.patientId || typeof data.patientId !== 'string' || data.patientId.length < 5) {
+    return { valid: false, error: "Missing or invalid patientId" };
+  }
+  
+  if (!data.noteType || typeof data.noteType !== 'string') {
+    return { valid: false, error: "Missing or invalid noteType" };
+  }
+  
+  // Validate templateData if provided
+  if (data.templateData) {
+    if (typeof data.templateData !== 'object') {
+      return { valid: false, error: "templateData must be an object" };
+    }
+    
+    if (data.templateData.conditions && !Array.isArray(data.templateData.conditions)) {
+      return { valid: false, error: "conditions must be an array" };
+    }
+    
+    if (data.templateData.medications && !Array.isArray(data.templateData.medications)) {
+      return { valid: false, error: "medications must be an array" };
+    }
+  }
+  
+  return { valid: true };
+}
+
+// Authentication check
+async function authenticateRequest(req: Request): Promise<{ authenticated: boolean, userId?: string, error?: string }> {
+  const authHeader = req.headers.get('Authorization');
+  
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return { authenticated: false, error: "Missing or invalid authorization header" };
+  }
+  
+  const token = authHeader.replace('Bearer ', '');
+  
+  try {
+    // Create a Supabase client using the service role key
+    const supabase = createClient(supabaseUrl, supabaseServiceKey);
+    
+    // Verify the token and get user
+    const { data, error } = await supabase.auth.getUser(token);
+    
+    if (error || !data.user) {
+      return { authenticated: false, error: "Invalid authentication token" };
+    }
+    
+    return { authenticated: true, userId: data.user.id };
+  } catch (error) {
+    return { authenticated: false, error: "Authentication error: " + (error as Error).message };
+  }
+}
+
 serve(async (req) => {
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
+  }
+
+  // Get client IP for rate limiting
+  const clientIP = req.headers.get('x-forwarded-for') || 'unknown';
+  if (!checkRateLimit(clientIP)) {
+    return new Response(
+      JSON.stringify({ error: 'Rate limit exceeded. Try again later.' }),
+      { status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    );
   }
 
   // Check if we have the OpenAI API key
@@ -40,23 +158,35 @@ serve(async (req) => {
 
   try {
     console.log("Edge function called: generate-clinical-note");
+    
+    // Authenticate the request
+    const auth = await authenticateRequest(req);
+    if (!auth.authenticated) {
+      return new Response(
+        JSON.stringify({ error: auth.error }),
+        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+    
+    // Parse and validate request data
     const requestData = await req.json();
+    const validation = validateNoteRequest(requestData);
+    
+    if (!validation.valid) {
+      return new Response(
+        JSON.stringify({ error: validation.error }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
     
     // Handle direct FHIR input if provided
     if (requestData.fhirBundle) {
-      return await handleFhirBundleRequest(requestData, req);
+      return await handleFhirBundleRequest(requestData, req, auth.userId);
     }
     
     // Continue with standard request handling
     const { patientId, noteType, templateData, saveToDatabase = true } = requestData as NoteGenerationRequest;
     
-    if (!patientId || !noteType) {
-      return new Response(
-        JSON.stringify({ error: 'Missing required fields: patientId and noteType' }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
-    }
-
     console.log(`Generating note of type: ${noteType} for patient: ${patientId}`);
     
     // Create a Supabase client for fetching patient data
@@ -162,7 +292,7 @@ serve(async (req) => {
     const data = await response.json();
     console.log("Received response from OpenAI");
     
-    const generatedNote = data.choices[0].message.content;
+    const generatedNote = sanitize(data.choices[0].message.content);
 
     // Create a title for the note
     let title = `${noteType} - ${new Date().toLocaleDateString()}`;
@@ -181,8 +311,9 @@ serve(async (req) => {
     const noteObject = {
       patient_id: patientId,
       type: noteType,
-      title,
+      title: sanitize(title),
       content: generatedNote,
+      author_id: auth.userId, // Add the authenticated user as the author
     };
 
     // Only store the note in the database if requested (default: true)
@@ -225,7 +356,7 @@ serve(async (req) => {
   } catch (error) {
     console.error('Error in generate-clinical-note function:', error);
     return new Response(
-      JSON.stringify({ error: error.message || 'An unknown error occurred' }),
+      JSON.stringify({ error: (error as Error).message || 'An unknown error occurred' }),
       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   }
@@ -234,21 +365,12 @@ serve(async (req) => {
 /**
  * Handle FHIR bundle input for note generation
  */
-async function handleFhirBundleRequest(requestData, req) {
+async function handleFhirBundleRequest(requestData: any, req: Request, userId?: string) {
   try {
     const { fhirBundle, noteType, saveToDatabase = false } = requestData;
     
-    if (!fhirBundle || !noteType) {
-      return new Response(
-        JSON.stringify({ error: 'Missing required fields: fhirBundle and noteType' }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
-    }
-    
-    console.log('Processing FHIR bundle for note generation');
-    
     // Extract patient information from FHIR bundle
-    const patientResource = fhirBundle.entry?.find(e => e.resource?.resourceType === 'Patient')?.resource;
+    const patientResource = fhirBundle.entry?.find((e: any) => e.resource?.resourceType === 'Patient')?.resource;
     
     if (!patientResource) {
       return new Response(
@@ -271,19 +393,19 @@ async function handleFhirBundleRequest(requestData, req) {
       (today.getMonth() === birthDateObj.getMonth() && today.getDate() < birthDateObj.getDate()) ? 1 : 0);
     
     // Extract conditions from FHIR bundle
-    const conditionResources = fhirBundle.entry?.filter(e => e.resource?.resourceType === 'Condition') || [];
-    const conditions = conditionResources.map(e => {
+    const conditionResources = fhirBundle.entry?.filter((e: any) => e.resource?.resourceType === 'Condition') || [];
+    const conditions = conditionResources.map((e: any) => {
       const condition = e.resource;
       return `${condition.code?.text || condition.code?.coding?.[0]?.display || 'Unknown condition'} (${condition.clinicalStatus?.coding?.[0]?.code || 'active'})`;
     });
     
     // Extract medications from FHIR bundle
-    const medicationResources = fhirBundle.entry?.filter(e => 
+    const medicationResources = fhirBundle.entry?.filter((e: any) => 
       e.resource?.resourceType === 'MedicationRequest' || 
       e.resource?.resourceType === 'MedicationStatement'
     ) || [];
     
-    const medications = medicationResources.map(e => {
+    const medications = medicationResources.map((e: any) => {
       const med = e.resource;
       const name = med.medicationCodeableConcept?.text || 
                    med.medicationCodeableConcept?.coding?.[0]?.display || 
@@ -296,9 +418,9 @@ async function handleFhirBundleRequest(requestData, req) {
     });
     
     // Extract vitals from Observation resources
-    const vitalResources = fhirBundle.entry?.filter(e => 
+    const vitalResources = fhirBundle.entry?.filter((e: any) => 
       e.resource?.resourceType === 'Observation' && 
-      e.resource?.category?.some(c => c.coding?.some(code => code.code === 'vital-signs'))
+      e.resource?.category?.some((c: any) => c.coding?.some((code: any) => code.code === 'vital-signs'))
     ) || [];
     
     const vitals = {
@@ -310,7 +432,7 @@ async function handleFhirBundleRequest(requestData, req) {
     };
     
     // Update vitals with actual values from FHIR if available
-    vitalResources.forEach(v => {
+    vitalResources.forEach((v: any) => {
       const vital = v.resource;
       const code = vital.code?.coding?.[0]?.code;
       const value = vital.valueQuantity?.value;
@@ -324,8 +446,8 @@ async function handleFhirBundleRequest(requestData, req) {
         else if (code === '2708-6') vitals["SpO2"] = `${value} ${unit || '%'}`;
         else if (code === '85354-9') {
           // Blood pressure
-          const systolic = vital.component?.find(c => c.code?.coding?.[0]?.code === '8480-6')?.valueQuantity?.value;
-          const diastolic = vital.component?.find(c => c.code?.coding?.[0]?.code === '8462-4')?.valueQuantity?.value;
+          const systolic = vital.component?.find((c: any) => c.code?.coding?.[0]?.code === '8480-6')?.valueQuantity?.value;
+          const diastolic = vital.component?.find((c: any) => c.code?.coding?.[0]?.code === '8462-4')?.valueQuantity?.value;
           if (systolic && diastolic) {
             vitals["BP"] = `${systolic}/${diastolic}`;
           }
@@ -345,14 +467,14 @@ async function handleFhirBundleRequest(requestData, req) {
     };
     
     // Extract lab results from Observation resources
-    const labResources = fhirBundle.entry?.filter(e => 
+    const labResources = fhirBundle.entry?.filter((e: any) => 
       e.resource?.resourceType === 'Observation' && 
-      e.resource?.category?.some(c => c.coding?.some(code => code.code === 'laboratory'))
+      e.resource?.category?.some((c: any) => c.coding?.some((code: any) => code.code === 'laboratory'))
     ) || [];
     
     if (labResources.length > 0) {
-      const labResults = {};
-      labResources.forEach(lab => {
+      const labResults: Record<string, string> = {};
+      labResources.forEach((lab: any) => {
         const labObs = lab.resource;
         const name = labObs.code?.text || labObs.code?.coding?.[0]?.display || 'Unknown test';
         const value = labObs.valueQuantity ? 
@@ -400,7 +522,7 @@ async function handleFhirBundleRequest(requestData, req) {
     const data = await response.json();
     console.log("Received response from OpenAI");
     
-    const generatedNote = data.choices[0].message.content;
+    const generatedNote = sanitize(data.choices[0].message.content);
     
     // Create a title for the note
     let title = `${noteType} - ${new Date().toLocaleDateString()}`;
@@ -418,9 +540,10 @@ async function handleFhirBundleRequest(requestData, req) {
     // Prepare the response object with the generated note
     const noteObject = {
       type: noteType,
-      title,
+      title: sanitize(title),
       content: generatedNote,
       fhir_patient_id: patientResource.id,
+      author_id: userId, // Add the authenticated user as the author
     };
     
     // Save to database if requested and we have Supabase access
@@ -441,15 +564,15 @@ async function handleFhirBundleRequest(requestData, req) {
       if (existingPatient) {
         patientId = existingPatient.id;
       } else {
-        // Create new patient record
+        // Create new patient record with sanitized input
         const { data: newPatient, error: patientError } = await supabase
           .from('patients')
           .insert({
-            first_name: firstName,
-            last_name: lastName,
-            gender: gender,
-            date_of_birth: birthDate,
-            mrn: patientResource.id
+            first_name: sanitize(firstName),
+            last_name: sanitize(lastName),
+            gender: sanitize(gender),
+            date_of_birth: birthDate, // Date doesn't need sanitization
+            mrn: sanitize(patientResource.id)
           })
           .select()
           .single();
@@ -508,7 +631,7 @@ async function handleFhirBundleRequest(requestData, req) {
   } catch (error) {
     console.error('Error processing FHIR bundle:', error);
     return new Response(
-      JSON.stringify({ error: error.message || 'An error occurred processing the FHIR bundle' }),
+      JSON.stringify({ error: (error as Error).message || 'An error occurred processing the FHIR bundle' }),
       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   }
