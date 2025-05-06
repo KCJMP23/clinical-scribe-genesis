@@ -1,8 +1,70 @@
 
 import { Layout } from "@/components/layout/Layout";
 import { GenerateForm } from "@/components/generate/GenerateForm";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Info } from "lucide-react";
+import { CodeBlock } from "@/components/CodeBlock";
 
 export default function Generate() {
+  const apiEndpoint = `https://bixrhplprtjjhivcgvfs.supabase.co/functions/v1/generate-clinical-note`;
+  
+  const apiExampleCode = `// Example: Generate a clinical note via API
+fetch('${apiEndpoint}', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+    'Authorization': 'Bearer YOUR_SUPABASE_ANON_KEY' // or user JWT token
+  },
+  body: JSON.stringify({
+    patientId: '123e4567-e89b-12d3-a456-426614174000',
+    noteType: 'SOAP Note',
+    saveToDatabase: false // Optional, defaults to true
+  })
+})
+.then(response => response.json())
+.then(data => {
+  console.log('Generated note:', data.note);
+})
+.catch(error => console.error('Error:', error));
+`;
+
+  const fhirExampleCode = `// Example: Generate a note from FHIR data
+fetch('${apiEndpoint}', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+    'Authorization': 'Bearer YOUR_SUPABASE_ANON_KEY' // or user JWT token
+  },
+  body: JSON.stringify({
+    fhirBundle: {
+      resourceType: 'Bundle',
+      type: 'collection',
+      entry: [
+        {
+          resource: {
+            resourceType: 'Patient',
+            id: 'example-patient-id',
+            name: [{ given: ['John'], family: 'Doe' }],
+            gender: 'male',
+            birthDate: '1970-01-01'
+          }
+        },
+        // Add condition, medication, and other resources...
+      ]
+    },
+    noteType: 'SOAP Note',
+    saveToDatabase: false
+  })
+})
+.then(response => response.json())
+.then(data => {
+  console.log('Generated note:', data.note);
+})
+.catch(error => console.error('Error:', error));
+`;
+
   return (
     <Layout>
       <div className="page-container">
@@ -13,7 +75,116 @@ export default function Generate() {
           </p>
         </div>
         
-        <GenerateForm />
+        <Tabs defaultValue="ui-generator">
+          <TabsList className="mb-4">
+            <TabsTrigger value="ui-generator">UI Generator</TabsTrigger>
+            <TabsTrigger value="api-docs">API Documentation</TabsTrigger>
+          </TabsList>
+          
+          <TabsContent value="ui-generator">
+            <GenerateForm />
+          </TabsContent>
+          
+          <TabsContent value="api-docs">
+            <div className="space-y-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Programmatic Access (RESTful API)</CardTitle>
+                  <CardDescription>
+                    Access the clinical note generation functionality via REST API
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <Alert>
+                    <Info className="h-4 w-4" />
+                    <AlertTitle>API Authentication</AlertTitle>
+                    <AlertDescription>
+                      API requests must include a valid Supabase authentication token in the Authorization header.
+                    </AlertDescription>
+                  </Alert>
+                  
+                  <div className="space-y-2">
+                    <h3 className="text-lg font-medium">Endpoint</h3>
+                    <p className="font-mono bg-muted p-2 rounded-md">
+                      POST {apiEndpoint}
+                    </p>
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <h3 className="text-lg font-medium">Method 1: Generate note using patient ID</h3>
+                    <p>Generate a clinical note for an existing patient in the database.</p>
+                    <CodeBlock code={apiExampleCode} language="javascript" />
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <h3 className="text-lg font-medium">Method 2: Generate note using FHIR data</h3>
+                    <p>Generate a clinical note from a FHIR bundle without requiring the patient to exist in the database.</p>
+                    <CodeBlock code={fhirExampleCode} language="javascript" />
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <h3 className="text-lg font-medium">Request Parameters</h3>
+                    <div className="border rounded-md">
+                      <table className="min-w-full divide-y">
+                        <thead>
+                          <tr className="bg-muted">
+                            <th className="px-4 py-2 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">Parameter</th>
+                            <th className="px-4 py-2 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">Type</th>
+                            <th className="px-4 py-2 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">Description</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y">
+                          <tr>
+                            <td className="px-4 py-2 font-mono text-sm">patientId</td>
+                            <td className="px-4 py-2 text-sm">string</td>
+                            <td className="px-4 py-2 text-sm">ID of the patient in the database (required for Method 1)</td>
+                          </tr>
+                          <tr>
+                            <td className="px-4 py-2 font-mono text-sm">noteType</td>
+                            <td className="px-4 py-2 text-sm">string</td>
+                            <td className="px-4 py-2 text-sm">Type of clinical note to generate (SOAP Note, Progress Note, etc.)</td>
+                          </tr>
+                          <tr>
+                            <td className="px-4 py-2 font-mono text-sm">templateData</td>
+                            <td className="px-4 py-2 text-sm">object</td>
+                            <td className="px-4 py-2 text-sm">Optional template data to override database values</td>
+                          </tr>
+                          <tr>
+                            <td className="px-4 py-2 font-mono text-sm">saveToDatabase</td>
+                            <td className="px-4 py-2 text-sm">boolean</td>
+                            <td className="px-4 py-2 text-sm">Whether to save the generated note to the database (default: true)</td>
+                          </tr>
+                          <tr>
+                            <td className="px-4 py-2 font-mono text-sm">fhirBundle</td>
+                            <td className="px-4 py-2 text-sm">object</td>
+                            <td className="px-4 py-2 text-sm">FHIR bundle containing patient data (required for Method 2)</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <h3 className="text-lg font-medium">Response Format</h3>
+                    <pre className="bg-muted p-3 rounded-md overflow-x-auto">
+                      {JSON.stringify({
+                        "success": true,
+                        "note": {
+                          "id": "123e4567-e89b-12d3-a456-426614174000",
+                          "patient_id": "123e4567-e89b-12d3-a456-426614174000",
+                          "type": "SOAP Note",
+                          "title": "SOAP Note - 5/6/2025",
+                          "content": "S: Patient reports...",
+                          "created_at": "2025-05-06T12:00:00.000Z"
+                        }
+                      }, null, 2)}
+                    </pre>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          </TabsContent>
+        </Tabs>
       </div>
     </Layout>
   );
