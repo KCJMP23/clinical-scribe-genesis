@@ -18,7 +18,7 @@ export default function Dashboard() {
         <div className="space-y-6">
           <QuickStats />
           
-          <div className="grid gap-6 md:grid-cols-3">
+          <div className="grid gap-6 grid-cols-1 md:grid-cols-3">
             <div className="md:col-span-2">
               <RecentActivity />
             </div>

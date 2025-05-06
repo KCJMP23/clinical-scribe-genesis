@@ -17,7 +17,9 @@ export function Layout({ children }: LayoutProps) {
           <Header />
           <SidebarInset className="flex-1">
             <main className="flex-1 overflow-auto p-4 md:p-6">
-              {children}
+              <div className="mx-auto container">
+                {children}
+              </div>
             </main>
           </SidebarInset>
         </div>

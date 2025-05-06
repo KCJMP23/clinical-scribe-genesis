@@ -2,6 +2,7 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { FileText, Copy, Download, RefreshCw } from "lucide-react";
+import { Link } from "react-router-dom";
 
 export function QuickActions() {
   return (
@@ -14,9 +15,11 @@ export function QuickActions() {
       </CardHeader>
       <CardContent>
         <div className="grid gap-4 grid-cols-1">
-          <Button className="w-full justify-start" variant="outline">
-            <FileText className="mr-2 h-4 w-4" />
-            New Generation
+          <Button className="w-full justify-start" variant="outline" asChild>
+            <Link to="/note-generation">
+              <FileText className="mr-2 h-4 w-4" />
+              New Generation
+            </Link>
           </Button>
           <Button className="w-full justify-start" variant="outline">
             <Copy className="mr-2 h-4 w-4" />

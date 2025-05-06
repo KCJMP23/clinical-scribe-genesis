@@ -1,69 +1,102 @@
 
-import { LayoutDashboard, FileText, History, Settings, Users } from "lucide-react";
-import { Link, useLocation } from "react-router-dom";
-import {
-  SidebarGroup,
-  SidebarGroupLabel,
-  SidebarGroupContent,
-  SidebarMenu,
-  SidebarMenuItem,
-  SidebarMenuButton,
-} from "@/components/ui/sidebar";
+import { cn } from "@/lib/utils";
+import { LayoutDashboard, FilePlus, Users, Clock, Settings, FileText, Database } from "lucide-react";
+import { NavLink } from "react-router-dom";
+import { useAuth } from "@/contexts/AuthContext";
 
-export function MainNavigation() {
-  const location = useLocation();
-  
-  const isActive = (path: string) => {
-    return location.pathname === path;
-  };
+interface MainNavigationProps extends React.HTMLAttributes<HTMLElement> {}
+
+export function MainNavigation({ className, ...props }: MainNavigationProps) {
+  const { user } = useAuth();
 
   return (
-    <SidebarGroup>
-      <SidebarGroupLabel>Main</SidebarGroupLabel>
-      <SidebarGroupContent>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton asChild isActive={isActive("/")}>
-              <Link to="/" className="flex items-center gap-3">
-                <LayoutDashboard className="h-5 w-5" />
-                <span>Dashboard</span>
-              </Link>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <SidebarMenuButton asChild isActive={isActive("/generate")}>
-              <Link to="/generate" className="flex items-center gap-3">
-                <FileText className="h-5 w-5" />
-                <span>Generate</span>
-              </Link>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <SidebarMenuButton asChild isActive={isActive("/patients")}>
-              <Link to="/patients" className="flex items-center gap-3">
-                <Users className="h-5 w-5" />
-                <span>Patients</span>
-              </Link>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <SidebarMenuButton asChild isActive={isActive("/history")}>
-              <Link to="/history" className="flex items-center gap-3">
-                <History className="h-5 w-5" />
-                <span>History</span>
-              </Link>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <SidebarMenuButton asChild isActive={isActive("/settings")}>
-              <Link to="/settings" className="flex items-center gap-3">
-                <Settings className="h-5 w-5" />
-                <span>Settings</span>
-              </Link>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarGroupContent>
-    </SidebarGroup>
+    <nav className={cn("grid gap-1", className)} {...props}>
+      <NavLink
+        to="/dashboard"
+        className={({ isActive }) =>
+          cn(
+            "flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-all hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-slate-50",
+            isActive ? "bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-50" : "text-slate-600 dark:text-slate-400"
+          )
+        }
+      >
+        <LayoutDashboard className="h-4 w-4" />
+        <span>Dashboard</span>
+      </NavLink>
+      <NavLink
+        to="/patients"
+        className={({ isActive }) =>
+          cn(
+            "flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-all hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-slate-50",
+            isActive ? "bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-50" : "text-slate-600 dark:text-slate-400"
+          )
+        }
+      >
+        <Users className="h-4 w-4" />
+        <span>Patients</span>
+      </NavLink>
+      <NavLink
+        to="/generate"
+        className={({ isActive }) =>
+          cn(
+            "flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-all hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-slate-50",
+            isActive ? "bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-50" : "text-slate-600 dark:text-slate-400"
+          )
+        }
+      >
+        <Database className="h-4 w-4" />
+        <span>Generate Data</span>
+      </NavLink>
+      <NavLink
+        to="/note-generation"
+        className={({ isActive }) =>
+          cn(
+            "flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-all hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-slate-50",
+            isActive ? "bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-50" : "text-slate-600 dark:text-slate-400"
+          )
+        }
+      >
+        <FileText className="h-4 w-4" />
+        <span>Clinical Notes</span>
+      </NavLink>
+      <NavLink
+        to="/new-patient"
+        className={({ isActive }) =>
+          cn(
+            "flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-all hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-slate-50",
+            isActive ? "bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-50" : "text-slate-600 dark:text-slate-400"
+          )
+        }
+      >
+        <FilePlus className="h-4 w-4" />
+        <span>New Patient</span>
+      </NavLink>
+      <NavLink
+        to="/history"
+        className={({ isActive }) =>
+          cn(
+            "flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-all hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-slate-50",
+            isActive ? "bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-50" : "text-slate-600 dark:text-slate-400"
+          )
+        }
+      >
+        <Clock className="h-4 w-4" />
+        <span>History</span>
+      </NavLink>
+      {user && (
+        <NavLink
+          to="/settings"
+          className={({ isActive }) =>
+            cn(
+              "flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-all hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-slate-50",
+              isActive ? "bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-50" : "text-slate-600 dark:text-slate-400"
+            )
+          }
+        >
+          <Settings className="h-4 w-4" />
+          <span>Settings</span>
+        </NavLink>
+      )}
+    </nav>
   );
 }

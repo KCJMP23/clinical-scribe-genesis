@@ -13,6 +13,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
 
 const formSchema = z.object({
   location: z.string().min(2, { message: "Location is required" }),
@@ -30,6 +31,7 @@ type FormValues = z.infer<typeof formSchema>;
 export function GenerateForm() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [generatedPatients, setGeneratedPatients] = useState<Array<{ id: string, name: string }>>([]);
   const { toast } = useToast();
 
   const form = useForm<FormValues>({
@@ -46,25 +48,55 @@ export function GenerateForm() {
     },
   });
 
-  function onSubmit(values: FormValues) {
+  async function onSubmit(values: FormValues) {
     setIsGenerating(true);
     setProgress(0);
+    setGeneratedPatients([]);
     
-    // Simulate progress
+    // Start progress simulation
     const interval = setInterval(() => {
       setProgress((prev) => {
-        if (prev >= 100) {
-          clearInterval(interval);
-          setIsGenerating(false);
-          toast({
-            title: "Generation Complete",
-            description: `Successfully generated ${values.numberOfRecords} patient records for ${values.location}`,
-          });
-          return 100;
+        // Cap at 90% until we get the actual response
+        if (prev >= 90) {
+          return 90;
         }
         return prev + 5;
       });
     }, 300);
+
+    try {
+      // Call the edge function to generate synthetic data
+      const { data, error } = await supabase.functions.invoke('generate-synthetic-data', {
+        body: values
+      });
+
+      clearInterval(interval);
+      
+      if (error) {
+        throw new Error(error.message);
+      }
+      
+      // Set progress to 100% and show success message
+      setProgress(100);
+      setGeneratedPatients(data.patients || []);
+      
+      toast({
+        title: "Generation Complete",
+        description: `Successfully generated ${values.numberOfRecords} patient records for ${values.location}`,
+      });
+    } catch (error: any) {
+      clearInterval(interval);
+      setProgress(0);
+      console.error("Error generating data:", error);
+      
+      toast({
+        title: "Generation Failed",
+        description: error.message || "An error occurred while generating data",
+        variant: "destructive",
+      });
+    } finally {
+      setIsGenerating(false);
+    }
 
     console.log(values);
   }
@@ -273,6 +305,26 @@ export function GenerateForm() {
                   <span>Generating patients...</span>
                 </div>
                 <Progress value={progress} className="h-2" />
+              </div>
+            </CardContent>
+          </Card>
+        )}
+        
+        {!isGenerating && generatedPatients.length > 0 && (
+          <Card className="frosted-panel">
+            <CardHeader>
+              <CardTitle>Generated Patients</CardTitle>
+              <CardDescription>Successfully created {generatedPatients.length} synthetic patients</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="max-h-40 overflow-y-auto">
+                <ul className="space-y-1">
+                  {generatedPatients.map(patient => (
+                    <li key={patient.id} className="text-sm">
+                      {patient.name}
+                    </li>
+                  ))}
+                </ul>
               </div>
             </CardContent>
           </Card>
