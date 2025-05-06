@@ -8,6 +8,7 @@ import { format } from "date-fns";
 import { ExternalLink, Clock, Calendar, Share2, Users, User } from "lucide-react";
 import { ShareJobDialog } from "@/components/collaboration/ShareJobDialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 // Extend the existing interface
 export interface GenerationJob {
@@ -47,6 +48,7 @@ export function GenerationHistoryItem({
   isShared = false
 }: GenerationHistoryItemProps) {
   const [isShareDialogOpen, setIsShareDialogOpen] = useState(false);
+  const isMobile = useIsMobile();
   
   // Format the creation date
   const formattedDate = format(new Date(job.created_at), "MMM d, yyyy");
@@ -88,16 +90,16 @@ export function GenerationHistoryItem({
   return (
     <>
       <Card className={isShared ? "border-l-4 border-l-primary" : ""}>
-        <CardHeader className="pb-2">
-          <div className="flex justify-between items-start">
+        <CardHeader className={`pb-2 ${isMobile ? 'px-3 py-3' : ''}`}>
+          <div className="flex flex-wrap justify-between items-start gap-2">
             <div className="space-y-1">
-              <CardTitle className="text-lg">{job.title}</CardTitle>
-              <CardDescription>{job.description || "No description provided"}</CardDescription>
+              <CardTitle className={`${isMobile ? 'text-base' : 'text-lg'}`}>{job.title}</CardTitle>
+              <CardDescription className={isMobile ? "text-xs" : ""}>{job.description || "No description provided"}</CardDescription>
             </div>
-            <Badge variant={getStatusBadgeVariant() as any}>{getStatusText()}</Badge>
+            <Badge variant={getStatusBadgeVariant() as any} className={isMobile ? "text-xs px-1.5 py-0.5" : ""}>{getStatusText()}</Badge>
           </div>
         </CardHeader>
-        <CardContent className="pb-2">
+        <CardContent className={`pb-2 ${isMobile ? 'px-3' : ''}`}>
           <div className="space-y-4">
             {job.status === "in_progress" && (
               <div className="space-y-1">
@@ -109,30 +111,30 @@ export function GenerationHistoryItem({
               </div>
             )}
             
-            <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
+            <div className={`flex flex-wrap gap-2 ${isMobile ? 'gap-y-1 text-xs' : 'gap-4 text-sm'} text-muted-foreground`}>
               <div className="flex items-center">
-                <Calendar className="h-4 w-4 mr-1" />
+                <Calendar className={`${isMobile ? 'h-3 w-3' : 'h-4 w-4'} mr-1`} />
                 {formattedDate}
               </div>
               <div className="flex items-center">
-                <Clock className="h-4 w-4 mr-1" />
+                <Clock className={`${isMobile ? 'h-3 w-3' : 'h-4 w-4'} mr-1`} />
                 {formattedTime}
               </div>
               {job.patient_count && (
                 <div className="flex items-center">
-                  <Users className="h-4 w-4 mr-1" />
+                  <Users className={`${isMobile ? 'h-3 w-3' : 'h-4 w-4'} mr-1`} />
                   {job.patient_count} patients
                 </div>
               )}
               
               {showOwner && job.profiles && (
                 <div className="flex items-center">
-                  <Avatar className="h-5 w-5 mr-1">
+                  <Avatar className={`${isMobile ? 'h-4 w-4' : 'h-5 w-5'} mr-1`}>
                     <AvatarImage 
                       src={job.profiles.avatar_url} 
                       alt={job.profiles.full_name || job.profiles.username} 
                     />
-                    <AvatarFallback className="text-xs">
+                    <AvatarFallback className={`${isMobile ? 'text-[0.6rem]' : 'text-xs'}`}>
                       {getUserInitials(job.profiles)}
                     </AvatarFallback>
                   </Avatar>
@@ -142,40 +144,42 @@ export function GenerationHistoryItem({
               
               {isShared && (
                 <div className="flex items-center">
-                  <Share2 className="h-4 w-4 mr-1" />
+                  <Share2 className={`${isMobile ? 'h-3 w-3' : 'h-4 w-4'} mr-1`} />
                   <span>{job.shared_permissions === "edit" ? "Can edit" : "View only"}</span>
                 </div>
               )}
             </div>
             
             {job.status === "failed" && job.error_message && (
-              <div className="mt-2 text-sm text-destructive">
+              <div className={`mt-2 ${isMobile ? 'text-xs' : 'text-sm'} text-destructive`}>
                 <strong>Error:</strong> {job.error_message}
               </div>
             )}
           </div>
         </CardContent>
-        <CardFooter className="pt-2">
-          <div className="flex flex-wrap gap-2">
+        <CardFooter className={`pt-2 ${isMobile ? 'px-3 pb-3 flex-wrap' : ''}`}>
+          <div className={`flex flex-wrap ${isMobile ? 'gap-1.5 w-full' : 'gap-2'}`}>
             <Button
               variant="default"
-              size="sm"
+              size={isMobile ? "sm" : "sm"}
+              className={isMobile ? "text-xs py-1 px-3 h-8 flex-1" : ""}
               onClick={() => onViewDetails(job.id)}
             >
-              <ExternalLink className="h-4 w-4 mr-2" />
+              <ExternalLink className={`${isMobile ? 'h-3 w-3' : 'h-4 w-4'} mr-2`} />
               View Details
             </Button>
             
             {showShareButton && (
               <Button
                 variant="outline"
-                size="sm"
+                size={isMobile ? "sm" : "sm"}
+                className={isMobile ? "text-xs py-1 px-3 h-8 flex-1" : ""}
                 onClick={(e) => {
                   e.stopPropagation();
                   setIsShareDialogOpen(true);
                 }}
               >
-                <Share2 className="h-4 w-4 mr-2" />
+                <Share2 className={`${isMobile ? 'h-3 w-3' : 'h-4 w-4'} mr-2`} />
                 Share Job
               </Button>
             )}
