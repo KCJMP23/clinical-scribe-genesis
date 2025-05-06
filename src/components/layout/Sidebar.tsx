@@ -21,7 +21,7 @@ import {
   LogOut, 
   Calendar, 
   ClipboardList, 
-  Flask, 
+  Beaker,
   Pill, 
   AlertCircle, 
   Stethoscope,
