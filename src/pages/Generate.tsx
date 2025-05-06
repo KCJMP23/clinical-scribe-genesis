@@ -107,7 +107,7 @@ fetch('${apiEndpoint}', {
         <div className="page-header">
           <h1 className="page-title">Generate Clinical Data</h1>
           <p className="page-description">
-            Configure and generate synthetic patient data and clinical notes
+            Configure and generate synthetic patient data and clinical notes. Save templates for reuse!
           </p>
         </div>
         
@@ -123,7 +123,7 @@ fetch('${apiEndpoint}', {
                 <Info className="h-4 w-4" />
                 <AlertTitle>Limited Functionality</AlertTitle>
                 <AlertDescription>
-                  Sign in to save generated notes to your account and access all features.
+                  Sign in to save generated notes to your account, create reusable templates, and access all features.
                 </AlertDescription>
               </Alert>
             ) : null}
