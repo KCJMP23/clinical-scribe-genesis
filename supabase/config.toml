@@ -18,9 +18,9 @@ max_rows = 1000
 [db]
 # Port to use for the local database URL.
 port = 54322
-# Path to the database, which can be a file or a folder. If the path is a folder, the database
-# will be automatically created when the local Dev environment is started.
-managed_database_path = "postgres"
+# The database major version to use. This has to be the same as your remote database's. Run `SHOW
+# server_version;` on the remote database to check.
+major_version = 15
 
 [studio]
 # Port to use for Supabase Studio.
@@ -49,8 +49,6 @@ additional_redirect_urls = ["https://localhost:3000"]
 jwt_expiry = 3600
 # Allow/disallow new user signups to your project.
 enable_signup = true
-# If disabled, the server will return an error when a user tries to sign in. Useful for maintenance.
-enable_login = true
 
 [auth.email]
 # Allow/disallow new user signups via email to your project.
@@ -74,15 +72,17 @@ redirect_uri = ""
 # or any other third-party OIDC providers.
 url = ""
 
+[functions]
+# Port to use for Functions.
+port = 54321
+
+[functions.learn-from-note-edit]
+verify_jwt = true
+
+[functions.apply-note-learning]
+verify_jwt = true
+
 [analytics]
 enabled = false
 port = 54327
 vector_port = 54328
-# Setup BigQuery project to enable log viewer on local development stack.
-# See: https://supabase.com/docs/guides/getting-started/local-development#enabling-local-logging
-gcp_project_id = ""
-gcp_project_number = ""
-gcp_jwt_path = "supabase/gcloud.json"
-
-[experimental]
-functions_include = ["generate-synthetic-data", "generate-clinical-note"]

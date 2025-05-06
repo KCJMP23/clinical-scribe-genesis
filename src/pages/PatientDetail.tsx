@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Layout } from "@/components/layout/Layout";
@@ -19,13 +18,17 @@ import {
   Save,
   Calendar,
   Download,
-  Plus
+  Plus,
+  Brain
 } from "lucide-react";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { NoteGenerator } from "@/components/note-generation/NoteGenerator";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { NoteEditingForm } from "@/components/NoteEditingForm";
+import { useNoteMemory } from "@/hooks/useNoteMemory";
+import { useAuth } from "@/contexts/AuthContext";
 
 interface Patient {
   id: string;
@@ -97,6 +100,9 @@ const PatientDetail = () => {
   const [savingNote, setSavingNote] = useState(false);
   const [isNoteDialogOpen, setIsNoteDialogOpen] = useState(false);
   const { toast } = useToast();
+  const { user } = useAuth();
+  const { applyLearningToNote } = useNoteMemory();
+  const [isApplyingAI, setIsApplyingAI] = useState(false);
 
   useEffect(() => {
     if (id) {
@@ -286,6 +292,62 @@ const PatientDetail = () => {
     }
   };
 
+  const handleApplyAIToAllNotes = async () => {
+    if (!user || notes.length === 0) return;
+    
+    try {
+      setIsApplyingAI(true);
+      
+      let updatedCount = 0;
+      let totalPatterns = 0;
+      
+      // Process each note
+      for (const note of notes) {
+        const { enhancedContent, appliedPatterns } = await applyLearningToNote(note.content, user.id);
+        
+        // Only update if patterns were applied
+        if (appliedPatterns > 0) {
+          // Update in database
+          const { error } = await supabase
+            .from("medical_notes")
+            .update({
+              content: enhancedContent,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", note.id);
+            
+          if (!error) {
+            updatedCount++;
+            totalPatterns += appliedPatterns;
+          }
+        }
+      }
+      
+      // Update local state with fresh data
+      if (updatedCount > 0) {
+        fetchPatientData(id!);
+        
+        toast({
+          title: "AI Enhancement Complete",
+          description: `Applied ${totalPatterns} learned patterns to ${updatedCount} notes.`,
+        });
+      } else {
+        toast({
+          title: "No Enhancements Applied",
+          description: "The system couldn't find any patterns to apply to your notes.",
+        });
+      }
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Enhancement Failed",
+        description: error.message || "An error occurred during AI enhancement",
+      });
+    } finally {
+      setIsApplyingAI(false);
+    }
+  };
+
   if (loading) {
     return (
       <Layout>
@@ -393,7 +455,27 @@ const PatientDetail = () => {
           </TabsList>
           
           <TabsContent value="notes" className="mt-0">
-            <div className="flex justify-end mb-4">
+            <div className="flex justify-between mb-4 flex-wrap gap-2">
+              <Button 
+                variant="outline" 
+                size="sm" 
+                onClick={handleApplyAIToAllNotes}
+                disabled={isApplyingAI || !user || notes.length === 0}
+                className="flex items-center gap-1.5"
+              >
+                {isApplyingAI ? (
+                  <>
+                    <div className="animate-spin h-4 w-4" />
+                    Applying AI...
+                  </>
+                ) : (
+                  <>
+                    <Brain className="h-4 w-4" />
+                    Auto-Enhance All Notes
+                  </>
+                )}
+              </Button>
+
               <Button 
                 variant="default" 
                 size="sm" 
@@ -435,34 +517,15 @@ const PatientDetail = () => {
                     </CardHeader>
                     <CardContent className="px-4 py-3">
                       {editNoteId === note.id ? (
-                        <div className="space-y-3">
-                          <Textarea
-                            value={editedNoteContent}
-                            onChange={(e) => setEditedNoteContent(e.target.value)}
-                            className="min-h-[200px]"
-                          />
-                          <div className="flex justify-end gap-2">
-                            <Button 
-                              variant="outline" 
-                              size="sm"
-                              onClick={() => setEditNoteId(null)}
-                            >
-                              Cancel
-                            </Button>
-                            <Button 
-                              size="sm"
-                              onClick={handleSaveNote}
-                              disabled={savingNote}
-                            >
-                              {savingNote ? "Saving..." : (
-                                <>
-                                  <Save className="mr-1.5 h-4 w-4" />
-                                  Save Changes
-                                </>
-                              )}
-                            </Button>
-                          </div>
-                        </div>
+                        <NoteEditingForm
+                          noteId={note.id}
+                          originalContent={note.content}
+                          onSave={async (content) => {
+                            setEditedNoteContent(content);
+                            await handleSaveNote();
+                          }}
+                          onCancel={() => setEditNoteId(null)}
+                        />
                       ) : (
                         <div className="whitespace-pre-line">{note.content}</div>
                       )}

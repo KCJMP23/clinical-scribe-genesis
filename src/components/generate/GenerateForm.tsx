@@ -1,403 +1,275 @@
+
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Switch } from "@/components/ui/switch";
-import { Slider } from "@/components/ui/slider";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
-import { Progress } from "@/components/ui/progress";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Textarea } from "@/components/ui/textarea";
+import { 
+  Select, 
+  SelectContent, 
+  SelectItem, 
+  SelectTrigger, 
+  SelectValue 
+} from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { AlertCircle } from "lucide-react";
-
-const formSchema = z.object({
-  location: z.string().min(2, { message: "Location is required" }),
-  numberOfRecords: z.number().min(1).max(100),
-  format: z.enum(["FHIR", "CCDA"]),
-  includeNotes: z.boolean(),
-  includeLabs: z.boolean(),
-  includeImaging: z.boolean(),
-  includeMedications: z.boolean(),
-  includeAllergies: z.boolean(),
-  useAI: z.boolean().optional(),
-});
-
-type FormValues = z.infer<typeof formSchema>;
+import { Loader2, RefreshCw } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { useAuth } from "@/contexts/AuthContext";
+import { Info } from "lucide-react";
 
 export function GenerateForm() {
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [generatedPatients, setGeneratedPatients] = useState<Array<{ id: string, name: string }>>([]);
-  const [usedFallback, setUsedFallback] = useState(false);
-  const [syntheaError, setSyntheaError] = useState<string | null>(null);
   const { toast } = useToast();
-
-  const form = useForm<FormValues>({
-    resolver: zodResolver(formSchema),
-    defaultValues: {
-      location: "Massachusetts",
-      numberOfRecords: 10,
-      format: "FHIR",
-      includeNotes: true,
-      includeLabs: true,
-      includeImaging: true,
-      includeMedications: true,
-      includeAllergies: true,
-      useAI: false,
-    },
-  });
-
-  async function onSubmit(values: FormValues) {
-    setIsGenerating(true);
-    setProgress(0);
-    setGeneratedPatients([]);
-    setSyntheaError(null);
-    setUsedFallback(false);
+  const { user } = useAuth();
+  
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [patientCount, setPatientCount] = useState("1");
+  const [location, setLocation] = useState("Massachusetts");
+  const [gender, setGender] = useState("");
+  const [ageMin, setAgeMin] = useState("18");
+  const [ageMax, setAgeMax] = useState("85");
+  const [modules, setModules] = useState("");
+  const [saveToDatabase, setSaveToDatabase] = useState(true);
+  const [useAI, setUseAI] = useState(true);
+  const [customInstructions, setCustomInstructions] = useState("");
+  const [result, setResult] = useState<null | { success: boolean; message: string; data?: any }>(null);
+  
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
     
-    // Start progress simulation
-    const interval = setInterval(() => {
-      setProgress((prev) => {
-        // Cap at 90% until we get the actual response
-        if (prev >= 90) {
-          return 90;
-        }
-        return prev + 5;
-      });
-    }, 300);
-
     try {
-      // Call the edge function to generate synthetic data
-      const { data, error } = await supabase.functions.invoke('generate-synthetic-data', {
-        body: values
+      setIsGenerating(true);
+      setResult(null);
+      
+      // Validate inputs
+      const count = parseInt(patientCount);
+      if (isNaN(count) || count < 1 || count > 10) {
+        throw new Error("Patient count must be between 1-10");
+      }
+      
+      const minAge = parseInt(ageMin);
+      const maxAge = parseInt(ageMax);
+      if (isNaN(minAge) || isNaN(maxAge) || minAge < 0 || maxAge > 120 || minAge > maxAge) {
+        throw new Error("Please provide valid age range (0-120)");
+      }
+      
+      // Call the Supabase Edge Function
+      const { data, error } = await supabase.functions.invoke("generate-synthetic-data", {
+        body: {
+          patientCount: count,
+          location,
+          gender: gender || undefined,
+          ageRange: { min: minAge, max: maxAge },
+          modules: modules ? modules.split(",").map(m => m.trim()) : undefined,
+          saveToDatabase,
+          useAI,
+          customInstructions: customInstructions || undefined,
+        },
       });
-
-      clearInterval(interval);
       
       if (error) {
-        throw new Error(error.message);
+        throw new Error(`Error generating patients: ${error.message}`);
       }
       
-      // Set progress to 100% and show success message
-      setProgress(100);
-      setGeneratedPatients(data.patients || []);
-      
-      // Check if fallback mode was used
-      if (data.fallback) {
-        setUsedFallback(true);
-        toast({
-          title: "Generation Complete (Using Fallback Mode)",
-          description: `Successfully generated ${values.numberOfRecords} patient records. Synthea integration is not available, used mock data instead.`,
-          variant: "warning",
-        });
-      } else {
-        toast({
-          title: "Generation Complete",
-          description: `Successfully generated ${values.numberOfRecords} patient records for ${values.location}`,
-        });
-      }
-    } catch (error: any) {
-      clearInterval(interval);
-      setProgress(0);
-      setSyntheaError(error.message || "An unexpected error occurred");
-      console.error("Error generating data:", error);
+      setResult({
+        success: true,
+        message: `Successfully generated ${count} patient(s)`,
+        data,
+      });
       
       toast({
-        title: "Generation Failed",
-        description: error.message || "An error occurred while generating data",
+        title: "Generation complete!",
+        description: `Successfully generated ${count} patient record(s)`,
+      });
+      
+    } catch (error: any) {
+      console.error("Generation error:", error);
+      setResult({
+        success: false,
+        message: error.message || "An error occurred during generation",
+      });
+      
+      toast({
         variant: "destructive",
+        title: "Generation failed",
+        description: error.message || "An error occurred during generation",
       });
     } finally {
       setIsGenerating(false);
     }
-
-    console.log(values);
-  }
-
+  };
+  
   return (
-    <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-        <Card className="frosted-panel">
-          <CardHeader>
-            <CardTitle>Synthea Parameters</CardTitle>
-            <CardDescription>Configure the synthetic data generation</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="location"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Location</FormLabel>
-                    <FormControl>
-                      <Input placeholder="State or City, State" {...field} />
-                    </FormControl>
-                    <FormDescription>
-                      Geographic location for patient demographics (e.g. Massachusetts, Boston, etc)
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
+    <form onSubmit={handleSubmit} className="space-y-6">
+      <Card>
+        <CardHeader className="px-6">
+          <h3 className="text-lg font-medium">Patient Data Generation</h3>
+          {!user && (
+            <Alert variant="default" className="bg-yellow-50 border-yellow-200 text-yellow-800">
+              <Info className="h-4 w-4" />
+              <AlertDescription>
+                Sign in to save generated patient data to your account.
+              </AlertDescription>
+            </Alert>
+          )}
+        </CardHeader>
+        <CardContent className="px-6 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="patientCount">Number of patients</Label>
+              <Input
+                id="patientCount"
+                type="number"
+                min="1"
+                max="10"
+                value={patientCount}
+                onChange={(e) => setPatientCount(e.target.value)}
               />
-
-              <FormField
-                control={form.control}
-                name="format"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Output Format</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select format" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="FHIR">FHIR R4</SelectItem>
-                        <SelectItem value="CCDA">CCDA</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormDescription>Data output format</FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
+              <p className="text-sm text-muted-foreground">Generate 1-10 patients at once</p>
+            </div>
+            
+            <div className="space-y-2">
+              <Label htmlFor="location">Location</Label>
+              <Input
+                id="location"
+                type="text"
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                placeholder="e.g. Massachusetts"
               />
             </div>
-
-            <FormField
-              control={form.control}
-              name="numberOfRecords"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Number of Records: {field.value}</FormLabel>
-                  <FormControl>
-                    <Slider
-                      value={[field.value]}
-                      min={1}
-                      max={100}
-                      step={1}
-                      onValueChange={(value) => field.onChange(value[0])}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    Number of patient records to generate (1-100)
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
+          </div>
+          
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="gender">Gender (Optional)</Label>
+              <Select value={gender} onValueChange={setGender}>
+                <SelectTrigger id="gender">
+                  <SelectValue placeholder="Any gender" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">Any gender</SelectItem>
+                  <SelectItem value="M">Male</SelectItem>
+                  <SelectItem value="F">Female</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            
+            <div className="space-y-2">
+              <Label htmlFor="ageMin">Min age</Label>
+              <Input
+                id="ageMin"
+                type="number"
+                min="0"
+                max="120"
+                value={ageMin}
+                onChange={(e) => setAgeMin(e.target.value)}
+              />
+            </div>
+            
+            <div className="space-y-2">
+              <Label htmlFor="ageMax">Max age</Label>
+              <Input
+                id="ageMax"
+                type="number"
+                min="0"
+                max="120"
+                value={ageMax}
+                onChange={(e) => setAgeMax(e.target.value)}
+              />
+            </div>
+          </div>
+          
+          <div className="space-y-2">
+            <Label htmlFor="modules">Modules (Optional)</Label>
+            <Input
+              id="modules"
+              type="text"
+              value={modules}
+              onChange={(e) => setModules(e.target.value)}
+              placeholder="e.g. allergies,asthma,diabetes (comma-separated)"
             />
-          </CardContent>
-        </Card>
-
-        <Card className="frosted-panel">
-          <CardHeader>
-            <CardTitle>Data Types</CardTitle>
-            <CardDescription>Select which data types to include</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="includeNotes"
-                render={({ field }) => (
-                  <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
-                    <div className="space-y-0.5">
-                      <FormLabel>Clinical Notes</FormLabel>
-                      <FormDescription>
-                        SOAP, H&P, Discharge, etc.
-                      </FormDescription>
-                    </div>
-                    <FormControl>
-                      <Switch
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                  </FormItem>
-                )}
+            <p className="text-sm text-muted-foreground">
+              Leave empty for all modules, or specify comma-separated Synthea modules
+            </p>
+          </div>
+          
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center space-x-2">
+              <Checkbox 
+                id="saveToDatabase" 
+                checked={saveToDatabase} 
+                onCheckedChange={(checked) => setSaveToDatabase(checked as boolean)}
               />
-
-              {/* Add new AI Notes field that only appears if includeNotes is true */}
-              {form.watch("includeNotes") && (
-                <FormField
-                  control={form.control}
-                  name="useAI"
-                  render={({ field }) => (
-                    <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
-                      <div className="space-y-0.5">
-                        <FormLabel>Use AI for Notes</FormLabel>
-                        <FormDescription>
-                          Generate more realistic notes using AI
-                        </FormDescription>
-                      </div>
-                      <FormControl>
-                        <Switch
-                          checked={field.value}
-                          onCheckedChange={field.onChange}
-                        />
-                      </FormControl>
-                    </FormItem>
-                  )}
-                />
-              )}
-
-              <FormField
-                control={form.control}
-                name="includeLabs"
-                render={({ field }) => (
-                  <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
-                    <div className="space-y-0.5">
-                      <FormLabel>Laboratory Results</FormLabel>
-                      <FormDescription>
-                        Blood work, cultures, etc.
-                      </FormDescription>
-                    </div>
-                    <FormControl>
-                      <Switch
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="includeImaging"
-                render={({ field }) => (
-                  <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
-                    <div className="space-y-0.5">
-                      <FormLabel>Imaging</FormLabel>
-                      <FormDescription>
-                        X-Ray, CT, MRI reports, etc.
-                      </FormDescription>
-                    </div>
-                    <FormControl>
-                      <Switch
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="includeMedications"
-                render={({ field }) => (
-                  <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
-                    <div className="space-y-0.5">
-                      <FormLabel>Medications</FormLabel>
-                      <FormDescription>
-                        Prescriptions and medication history
-                      </FormDescription>
-                    </div>
-                    <FormControl>
-                      <Switch
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="includeAllergies"
-                render={({ field }) => (
-                  <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
-                    <div className="space-y-0.5">
-                      <FormLabel>Allergies</FormLabel>
-                      <FormDescription>
-                        Medication and environmental allergies
-                      </FormDescription>
-                    </div>
-                    <FormControl>
-                      <Switch
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                  </FormItem>
-                )}
-              />
+              <Label htmlFor="saveToDatabase">Save generated patients to database</Label>
             </div>
+            
+            <div className="flex items-center space-x-2">
+              <Checkbox 
+                id="useAI" 
+                checked={useAI} 
+                onCheckedChange={(checked) => setUseAI(checked as boolean)}
+              />
+              <Label htmlFor="useAI">Use AI to enhance generated notes</Label>
+            </div>
+          </div>
+          
+          <div className="space-y-2">
+            <Label htmlFor="customInstructions">Custom AI Instructions (Optional)</Label>
+            <Textarea
+              id="customInstructions"
+              value={customInstructions}
+              onChange={(e) => setCustomInstructions(e.target.value)}
+              placeholder="E.g. Make notes more detailed, focus on cardiology findings, use layman terms..."
+              rows={3}
+            />
+          </div>
+          
+          <Button 
+            type="submit" 
+            className="w-full" 
+            disabled={isGenerating}
+          >
+            {isGenerating ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Generating...
+              </>
+            ) : (
+              <>
+                <RefreshCw className="mr-2 h-4 w-4" /> Generate Patient Data
+              </>
+            )}
+          </Button>
+        </CardContent>
+      </Card>
+      
+      {result && (
+        <Card>
+          <CardHeader className="px-6">
+            <h3 className="text-lg font-medium">Result</h3>
+          </CardHeader>
+          <CardContent className="px-6">
+            {result.success ? (
+              <div className="space-y-2">
+                <p className="text-green-600">{result.message}</p>
+                {result.data && result.data.patients && (
+                  <ul className="list-disc pl-5 space-y-1">
+                    {result.data.patients.map((patient: any, index: number) => (
+                      <li key={index}>
+                        {patient.name} ({patient.gender}, {patient.age} years old) - MRN: {patient.mrn}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ) : (
+              <p className="text-red-600">{result.message}</p>
+            )}
           </CardContent>
         </Card>
-
-        {syntheaError && (
-          <Alert variant="destructive">
-            <AlertCircle className="h-4 w-4" />
-            <AlertTitle>Error Connecting to Synthea</AlertTitle>
-            <AlertDescription>
-              {syntheaError}
-            </AlertDescription>
-          </Alert>
-        )}
-
-        {usedFallback && (
-          <Alert variant="warning">
-            <AlertCircle className="h-4 w-4" />
-            <AlertTitle>Using Fallback Mode</AlertTitle>
-            <AlertDescription>
-              The Synthea integration is not available. Using mock data instead.
-              To use actual Synthea integration, make sure the Synthea service is running and configured.
-            </AlertDescription>
-          </Alert>
-        )}
-
-        {isGenerating && (
-          <Card className="frosted-panel">
-            <CardHeader>
-              <CardTitle>Generation Progress</CardTitle>
-              <CardDescription>Creating synthetic patient data</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-2">
-                <div className="flex justify-between text-sm">
-                  <span>{progress}%</span>
-                  <span>Generating patients...</span>
-                </div>
-                <Progress value={progress} className="h-2" />
-              </div>
-            </CardContent>
-          </Card>
-        )}
-        
-        {!isGenerating && generatedPatients.length > 0 && (
-          <Card className="frosted-panel">
-            <CardHeader>
-              <CardTitle>Generated Patients</CardTitle>
-              <CardDescription>Successfully created {generatedPatients.length} synthetic patients</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="max-h-40 overflow-y-auto">
-                <ul className="space-y-1">
-                  {generatedPatients.map(patient => (
-                    <li key={patient.id} className="text-sm">
-                      {patient.name}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        <div className="flex justify-end">
-          <Button type="submit" disabled={isGenerating}>
-            {isGenerating ? "Generating..." : "Generate Records"}
-          </Button>
-        </div>
-      </form>
-    </Form>
+      )}
+    </form>
   );
 }
