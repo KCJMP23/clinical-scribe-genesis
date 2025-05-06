@@ -9,7 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { 
   ArrowLeft, Clock, CheckCircle, AlertCircle, 
-  Loader2, FileText, Download, Users, Settings 
+  Loader2, FileText, Download, Users, Settings, Plus,
+  ChartPie, ChartBar
 } from "lucide-react";
 import { formatDistanceToNow, format } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
@@ -21,12 +22,14 @@ import {
   ChartTooltip,
   ChartTooltipContent
 } from "@/components/ui/chart";
-import { PieChart, Pie, Cell, ResponsiveContainer } from "recharts";
+import { PieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Legend } from "recharts";
+import PatientStatistics from "@/components/patients/PatientStatistics";
 
 const JobDetails = () => {
   const { jobId } = useParams<{ jobId: string }>();
   const [job, setJob] = useState<GenerationJob | null>(null);
   const [loading, setLoading] = useState(true);
+  const [patientStats, setPatientStats] = useState<any>(null);
   const { toast } = useToast();
   const { user } = useAuth();
 
@@ -44,10 +47,12 @@ const JobDetails = () => {
 
         if (error) throw error;
         
-        setJob({
-          ...data,
-          status: data.status as "running" | "completed" | "failed"
-        });
+        setJob(data as GenerationJob);
+        
+        // If job is completed, fetch patient statistics
+        if (data.status === "completed") {
+          fetchPatientStatistics();
+        }
       } catch (error: any) {
         console.error("Error fetching job details:", error.message);
         toast({
@@ -58,6 +63,36 @@ const JobDetails = () => {
       } finally {
         setLoading(false);
       }
+    };
+
+    const fetchPatientStatistics = async () => {
+      // This would be a real API call to get patient statistics
+      // For now, we'll use mock data
+      const mockStats = {
+        ageGroups: [
+          { name: '0-18', value: job?.configuration?.ageRange?.min === 0 ? 30 : 10 },
+          { name: '19-35', value: 25 },
+          { name: '36-50', value: 20 },
+          { name: '51-65', value: 15 },
+          { name: '65+', value: 10 }
+        ],
+        conditions: [
+          { name: 'Hypertension', count: 42 },
+          { name: 'Diabetes', count: 28 },
+          { name: 'Asthma', count: 18 },
+          { name: 'Depression', count: 15 },
+          { name: 'Anxiety', count: 12 }
+        ],
+        medications: [
+          { name: 'Lisinopril', count: 35 },
+          { name: 'Metformin', count: 25 },
+          { name: 'Albuterol', count: 20 },
+          { name: 'Sertraline', count: 18 },
+          { name: 'Atorvastatin', count: 15 }
+        ]
+      };
+      
+      setPatientStats(mockStats);
     };
 
     fetchJobDetails();
@@ -75,10 +110,12 @@ const JobDetails = () => {
           },
           (payload) => {
             console.log('Job update:', payload);
-            setJob({
-              ...payload.new,
-              status: payload.new.status as "running" | "completed" | "failed"
-            });
+            setJob(payload.new as GenerationJob);
+            
+            // If job just completed, fetch patient statistics
+            if (payload.new.status === "completed" && payload.old.status === "running") {
+              fetchPatientStatistics();
+            }
           }
         )
         .subscribe();
@@ -142,6 +179,8 @@ const JobDetails = () => {
   ];
   
   const GENDER_COLORS = ['#3b82f6', '#ec4899'];
+  const AGE_COLORS = ['#60a5fa', '#93c5fd', '#bfdbfe', '#dbeafe', '#eff6ff'];
+  const CONDITION_COLORS = ['#8b5cf6', '#a78bfa', '#c4b5fd', '#ddd6fe', '#ede9fe'];
 
   if (loading) {
     return (
@@ -260,6 +299,8 @@ const JobDetails = () => {
             <Tabs defaultValue="summary">
               <TabsList className="mb-4">
                 <TabsTrigger value="summary">Summary</TabsTrigger>
+                <TabsTrigger value="demographics">Demographics</TabsTrigger>
+                <TabsTrigger value="medical">Medical Data</TabsTrigger>
                 <TabsTrigger value="config">Configuration</TabsTrigger>
                 <TabsTrigger value="patients">Generated Patients</TabsTrigger>
               </TabsList>
@@ -332,6 +373,172 @@ const JobDetails = () => {
                         </div>
                       </div>
                     </div>
+                  </CardContent>
+                </Card>
+              </TabsContent>
+              
+              <TabsContent value="demographics">
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-lg">Demographic Analysis</CardTitle>
+                    <CardDescription>
+                      Detailed breakdown of patient demographics
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {job.status === "completed" ? (
+                      <div className="space-y-8">
+                        <div>
+                          <h4 className="font-medium mb-4 flex items-center gap-2">
+                            <ChartPie className="h-5 w-5 text-muted-foreground" />
+                            Age Distribution
+                          </h4>
+                          <div className="h-72 w-full">
+                            {patientStats && (
+                              <ChartContainer config={{ ageGroup: { color: "#3b82f6" } }}>
+                                <BarChart
+                                  data={patientStats.ageGroups}
+                                  margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
+                                >
+                                  <XAxis dataKey="name" />
+                                  <YAxis />
+                                  <Tooltip />
+                                  <Legend />
+                                  <Bar dataKey="value" name="Patients" fill="#3b82f6" />
+                                </BarChart>
+                              </ChartContainer>
+                            )}
+                          </div>
+                        </div>
+                        
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                          <div>
+                            <h4 className="font-medium mb-4">Geographic Distribution</h4>
+                            <div className="h-60 w-full">
+                              {job.configuration?.location ? (
+                                <div className="border rounded-lg p-4 h-full flex items-center justify-center">
+                                  <div className="text-center">
+                                    <div className="text-2xl font-bold mb-2">{job.configuration.location}</div>
+                                    <div className="text-muted-foreground">100% of patients</div>
+                                  </div>
+                                </div>
+                              ) : (
+                                <div className="border rounded-lg p-4 h-full flex items-center justify-center">
+                                  <div className="text-center text-muted-foreground">
+                                    No location data available
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                          
+                          <div>
+                            <h4 className="font-medium mb-4">Gender Distribution</h4>
+                            <div className="h-60 w-full">
+                              <ChartContainer config={{ male: { color: "#3b82f6" }, female: { color: "#ec4899" } }}>
+                                <PieChart>
+                                  <Pie
+                                    data={genderData}
+                                    cx="50%"
+                                    cy="50%"
+                                    labelLine={true}
+                                    outerRadius="80%"
+                                    innerRadius="0%"
+                                    dataKey="value"
+                                    nameKey="name"
+                                    label={(entry) => `${entry.name}: ${entry.value}%`}
+                                  >
+                                    {genderData.map((entry, index) => (
+                                      <Cell key={`cell-${index}`} fill={GENDER_COLORS[index % GENDER_COLORS.length]} />
+                                    ))}
+                                  </Pie>
+                                  <Tooltip />
+                                </PieChart>
+                              </ChartContainer>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="text-center py-12">
+                        <div className="rounded-full bg-muted p-3 inline-flex mb-4">
+                          <ChartPie className="h-6 w-6 text-muted-foreground" />
+                        </div>
+                        <h3 className="text-lg font-medium mb-2">Demographics Not Available</h3>
+                        <p className="text-muted-foreground max-w-md mx-auto">
+                          {job.status === "running" 
+                            ? "Patient generation is still in progress. Demographics will be available once the job completes."
+                            : "Could not retrieve demographic data for this job."}
+                        </p>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </TabsContent>
+              
+              <TabsContent value="medical">
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-lg">Medical Data Analysis</CardTitle>
+                    <CardDescription>
+                      Detailed breakdown of conditions, medications, and medical history
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {job.status === "completed" && patientStats ? (
+                      <div className="space-y-8">
+                        <div>
+                          <h4 className="font-medium mb-4 flex items-center gap-2">
+                            <ChartBar className="h-5 w-5 text-muted-foreground" />
+                            Common Conditions
+                          </h4>
+                          <div className="h-72 w-full">
+                            <ChartContainer config={{ condition: { color: "#8b5cf6" } }}>
+                              <BarChart
+                                data={patientStats.conditions}
+                                margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
+                              >
+                                <XAxis dataKey="name" />
+                                <YAxis />
+                                <Tooltip />
+                                <Legend />
+                                <Bar dataKey="count" name="Patients" fill="#8b5cf6" />
+                              </BarChart>
+                            </ChartContainer>
+                          </div>
+                        </div>
+                        
+                        <div>
+                          <h4 className="font-medium mb-4">Common Medications</h4>
+                          <div className="h-72 w-full">
+                            <ChartContainer config={{ medication: { color: "#ec4899" } }}>
+                              <BarChart
+                                data={patientStats.medications}
+                                margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
+                              >
+                                <XAxis dataKey="name" />
+                                <YAxis />
+                                <Tooltip />
+                                <Legend />
+                                <Bar dataKey="count" name="Prescriptions" fill="#ec4899" />
+                              </BarChart>
+                            </ChartContainer>
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="text-center py-12">
+                        <div className="rounded-full bg-muted p-3 inline-flex mb-4">
+                          <ChartBar className="h-6 w-6 text-muted-foreground" />
+                        </div>
+                        <h3 className="text-lg font-medium mb-2">Medical Data Not Available</h3>
+                        <p className="text-muted-foreground max-w-md mx-auto">
+                          {job.status === "running" 
+                            ? "Patient generation is still in progress. Medical data will be available once the job completes."
+                            : "Could not retrieve medical data for this job."}
+                        </p>
+                      </div>
+                    )}
                   </CardContent>
                 </Card>
               </TabsContent>
