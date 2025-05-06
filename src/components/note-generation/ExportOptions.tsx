@@ -1,10 +1,12 @@
 
-import { useState } from "react";
+import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { FileText, FileCsv, FileJson, Download } from "lucide-react";
+import { FileText, FileJson, Download, FileDown } from "lucide-react"; // Fixed icon imports
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -13,168 +15,237 @@ interface ExportOptionsProps {
   noteType?: string;
 }
 
-type ExportFormat = "json" | "csv" | "text";
-
 export function ExportOptions({ patientId, noteType }: ExportOptionsProps) {
-  const [selectedFormat, setSelectedFormat] = useState<ExportFormat>("json");
+  const [exportFormat, setExportFormat] = useState<string>("json");
+  const [includePatientInfo, setIncludePatientInfo] = useState(true);
   const [isExporting, setIsExporting] = useState(false);
   const { toast } = useToast();
 
   const handleExport = async () => {
-    if (!patientId && !noteType) {
-      toast({
-        title: "Export parameters missing",
-        description: "Please select a patient and note type to export",
-        variant: "destructive",
-      });
-      return;
-    }
-    
-    setIsExporting(true);
-    
     try {
-      // Fetch the patient's notes
-      let query = supabase
-        .from("medical_notes")
-        .select("*");
+      setIsExporting(true);
+      
+      let query = supabase.from('medical_notes')
+        .select(`
+          *,
+          patients!inner (*)
+        `)
+        .order('created_at', { ascending: false });
       
       if (patientId) {
-        query = query.eq("patient_id", patientId);
+        query = query.eq('patient_id', patientId);
       }
       
       if (noteType) {
-        query = query.eq("type", noteType);
+        query = query.eq('type', noteType);
       }
       
-      const { data, error } = await query;
+      const { data: notes, error } = await query;
       
       if (error) throw error;
       
-      if (!data || data.length === 0) {
+      if (!notes || notes.length === 0) {
         toast({
           title: "No data to export",
-          description: "There are no notes matching your selection",
+          description: "There are no notes matching your criteria.",
           variant: "destructive",
         });
         return;
       }
       
-      // Format the data based on selected format
-      let content: string = "";
-      let filename: string = "";
-      let mimeType: string = "";
+      let exportData;
+      let fileName;
+      let fileContent;
       
-      switch (selectedFormat) {
-        case "json":
-          content = JSON.stringify(data, null, 2);
-          filename = `clinical_notes_${Date.now()}.json`;
-          mimeType = "application/json";
+      switch (exportFormat) {
+        case 'json':
+          exportData = includePatientInfo 
+            ? notes 
+            : notes.map(note => ({ 
+                id: note.id, 
+                title: note.title, 
+                content: note.content, 
+                type: note.type,
+                created_at: note.created_at
+              }));
+          
+          fileContent = JSON.stringify(exportData, null, 2);
+          fileName = `clinical-notes-export-${new Date().toISOString().split('T')[0]}.json`;
           break;
-        
-        case "csv":
-          // Create CSV headers
-          const headers = Object.keys(data[0]).join(",");
-          const rows = data.map(item => 
-            Object.values(item)
-              .map(val => typeof val === "string" ? `"${val.replace(/"/g, '""')}"` : val)
-              .join(",")
-          );
-          content = [headers, ...rows].join("\n");
-          filename = `clinical_notes_${Date.now()}.csv`;
-          mimeType = "text/csv";
+          
+        case 'csv':
+          if (includePatientInfo) {
+            const csvRows = [
+              ["Note ID", "Note Title", "Note Type", "Content", "Created At", "Patient ID", "Patient Name", "MRN", "Gender", "DOB"]
+            ];
+            
+            notes.forEach(note => {
+              csvRows.push([
+                note.id,
+                note.title,
+                note.type,
+                note.content.replace(/\n/g, ' ').replace(/"/g, '""'),
+                new Date(note.created_at).toLocaleDateString(),
+                note.patient_id,
+                `${note.patients.first_name} ${note.patients.last_name}`,
+                note.patients.mrn,
+                note.patients.gender,
+                new Date(note.patients.date_of_birth).toLocaleDateString()
+              ]);
+            });
+            
+            fileContent = csvRows.map(row => row.map(cell => `"${cell}"`).join(',')).join('\n');
+          } else {
+            const csvRows = [
+              ["Note ID", "Note Title", "Note Type", "Content", "Created At"]
+            ];
+            
+            notes.forEach(note => {
+              csvRows.push([
+                note.id,
+                note.title,
+                note.type,
+                note.content.replace(/\n/g, ' ').replace(/"/g, '""'),
+                new Date(note.created_at).toLocaleDateString()
+              ]);
+            });
+            
+            fileContent = csvRows.map(row => row.map(cell => `"${cell}"`).join(',')).join('\n');
+          }
+          
+          fileName = `clinical-notes-export-${new Date().toISOString().split('T')[0]}.csv`;
           break;
-        
-        case "text":
-          // Simple text format: title, type, content
-          content = data.map(note => 
-            `${note.title}\n${note.type}\n\n${note.content}\n\n${"=".repeat(80)}\n\n`
-          ).join("");
-          filename = `clinical_notes_${Date.now()}.txt`;
-          mimeType = "text/plain";
+          
+        case 'text':
+          fileContent = notes.map(note => {
+            let content = `--- ${note.title} (${note.type}) ---\n\n${note.content}\n\n`;
+            if (includePatientInfo) {
+              content += `Patient: ${note.patients.first_name} ${note.patients.last_name}\n`;
+              content += `MRN: ${note.patients.mrn}\n`;
+              content += `Gender: ${note.patients.gender}\n`;
+              content += `DOB: ${new Date(note.patients.date_of_birth).toLocaleDateString()}\n`;
+            }
+            content += `Created: ${new Date(note.created_at).toLocaleString()}\n`;
+            content += "---------------------------------------------\n\n";
+            return content;
+          }).join('');
+          
+          fileName = `clinical-notes-export-${new Date().toISOString().split('T')[0]}.txt`;
           break;
       }
       
-      // Create download link
-      const blob = new Blob([content], { type: mimeType });
-      const url = URL.createObjectURL(blob);
+      // Create downloadable link
+      const blob = new Blob([fileContent], { type: getContentType(exportFormat) });
       const link = document.createElement("a");
-      link.href = url;
-      link.download = filename;
+      link.href = URL.createObjectURL(blob);
+      link.download = fileName;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
       
       toast({
         title: "Export successful",
-        description: `Notes exported as ${selectedFormat.toUpperCase()} format`,
+        description: `Successfully exported ${notes.length} notes as ${exportFormat.toUpperCase()}.`,
       });
       
     } catch (error: any) {
-      console.error("Error exporting notes:", error);
+      console.error("Export error:", error);
       toast({
         title: "Export failed",
-        description: error.message || "An unknown error occurred",
+        description: error.message || "Failed to export data. Please try again.",
         variant: "destructive",
       });
     } finally {
       setIsExporting(false);
     }
   };
-
-  const formatIcons = {
-    json: <FileJson className="h-4 w-4 mr-2" />,
-    csv: <FileCsv className="h-4 w-4 mr-2" />,
-    text: <FileText className="h-4 w-4 mr-2" />
+  
+  const getContentType = (format: string): string => {
+    switch (format) {
+      case 'json': return 'application/json';
+      case 'csv': return 'text/csv';
+      case 'text': return 'text/plain';
+      default: return 'text/plain';
+    }
+  };
+  
+  const getFormatIcon = () => {
+    switch (exportFormat) {
+      case 'json': return <FileJson className="h-4 w-4 mr-2" />;
+      case 'csv': return <FileDown className="h-4 w-4 mr-2" />; // Using FileDown instead of FileCsv
+      case 'text': return <FileText className="h-4 w-4 mr-2" />;
+      default: return <FileJson className="h-4 w-4 mr-2" />;
+    }
   };
 
   return (
     <Card>
-      <CardHeader className="pb-3">
-        <CardTitle>Export Notes</CardTitle>
+      <CardHeader>
+        <CardTitle>Export Data</CardTitle>
         <CardDescription>
           Export clinical notes in various formats
         </CardDescription>
       </CardHeader>
       <CardContent>
         <div className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium mb-1">Export Format</label>
-            <Select value={selectedFormat} onValueChange={(value) => setSelectedFormat(value as ExportFormat)}>
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Select format" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="json">
-                  {formatIcons.json} JSON Format
-                </SelectItem>
-                <SelectItem value="csv">
-                  {formatIcons.csv} CSV Format
-                </SelectItem>
-                <SelectItem value="text">
-                  {formatIcons.text} Plain Text
-                </SelectItem>
-              </SelectContent>
-            </Select>
+          <div className="space-y-2">
+            <label className="block text-sm font-medium">Format</label>
+            <div className="flex flex-wrap gap-2">
+              <Badge 
+                variant={exportFormat === "json" ? "default" : "outline"}
+                className="cursor-pointer"
+                onClick={() => setExportFormat("json")}
+              >
+                <FileJson className="h-3 w-3 mr-1" /> JSON
+              </Badge>
+              <Badge 
+                variant={exportFormat === "csv" ? "default" : "outline"}
+                className="cursor-pointer"
+                onClick={() => setExportFormat("csv")}
+              >
+                <FileDown className="h-3 w-3 mr-1" /> CSV
+              </Badge>
+              <Badge 
+                variant={exportFormat === "text" ? "default" : "outline"}
+                className="cursor-pointer"
+                onClick={() => setExportFormat("text")}
+              >
+                <FileText className="h-3 w-3 mr-1" /> Text
+              </Badge>
+            </div>
           </div>
           
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button className="w-full" variant="outline" onClick={handleExport} disabled={isExporting}>
-                <Download className="h-4 w-4 mr-2" />
-                {isExporting ? "Exporting..." : "Export Notes"}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-80">
-              <div className="space-y-2">
-                <h4 className="font-medium">About Export Formats</h4>
-                <div className="text-sm space-y-1">
-                  <p><strong>JSON:</strong> Full data structure, good for systems integration</p>
-                  <p><strong>CSV:</strong> Spreadsheet-compatible format for data analysis</p>
-                  <p><strong>Text:</strong> Simple readable format, easy to review</p>
-                </div>
-              </div>
-            </PopoverContent>
-          </Popover>
+          <div className="flex items-center space-x-2">
+            <Checkbox 
+              id="includePatientInfo" 
+              checked={includePatientInfo} 
+              onCheckedChange={(checked) => setIncludePatientInfo(checked as boolean)}
+            />
+            <label 
+              htmlFor="includePatientInfo" 
+              className="text-sm font-medium leading-none cursor-pointer"
+            >
+              Include patient information
+            </label>
+          </div>
+          
+          <div className="pt-2">
+            <Button 
+              onClick={handleExport}
+              disabled={isExporting}
+              className="w-full"
+            >
+              {isExporting ? (
+                <>
+                  <span className="animate-spin mr-2">⏳</span> Exporting...
+                </>
+              ) : (
+                <>
+                  {getFormatIcon()} Export Notes
+                </>
+              )}
+            </Button>
+          </div>
         </div>
       </CardContent>
     </Card>
