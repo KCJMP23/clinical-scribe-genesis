@@ -13,25 +13,36 @@ import {
 } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 import { 
+  LayoutDashboard, 
+  FileText, 
   History, 
   Settings, 
   User, 
-  File, 
-  FileText, 
   LogOut, 
-  Calendar, 
-  ClipboardList, 
-  Beaker,
-  Pill, 
-  AlertCircle, 
-  Stethoscope,
-  Image, 
-  UserCircle, 
-  Download, 
-  LayoutDashboard 
+  Users, 
+  Search,
+  PlusCircle,
+  ClipboardList,
+  BarChart3
 } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
+import { useAuth } from "@/contexts/AuthContext";
+import { useNavigate } from "react-router-dom";
 
 export function AppSidebar() {
+  const location = useLocation();
+  const { signOut } = useAuth();
+  const navigate = useNavigate();
+  
+  const handleSignOut = async () => {
+    await signOut();
+    navigate("/auth");
+  };
+  
+  const isActive = (path: string) => {
+    return location.pathname === path;
+  };
+
   return (
     <Sidebar className="border-r">
       <SidebarHeader className="h-16">
@@ -50,70 +61,67 @@ export function AppSidebar() {
           <SidebarGroupContent>
             <SidebarMenu>
               <SidebarMenuItem>
-                <SidebarMenuButton asChild>
-                  <a href="/" className="flex items-center gap-3">
+                <SidebarMenuButton asChild isActive={isActive("/")}>
+                  <Link to="/" className="flex items-center gap-3">
                     <LayoutDashboard className="h-5 w-5" />
                     <span>Dashboard</span>
-                  </a>
+                  </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
-                <SidebarMenuButton asChild>
-                  <a href="/generate" className="flex items-center gap-3">
+                <SidebarMenuButton asChild isActive={isActive("/generate")}>
+                  <Link to="/generate" className="flex items-center gap-3">
                     <FileText className="h-5 w-5" />
                     <span>Generate</span>
-                  </a>
+                  </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
-                <SidebarMenuButton asChild>
-                  <a href="/history" className="flex items-center gap-3">
+                <SidebarMenuButton asChild isActive={isActive("/patients")}>
+                  <Link to="/patients" className="flex items-center gap-3">
+                    <Users className="h-5 w-5" />
+                    <span>Patients</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={isActive("/history")}>
+                  <Link to="/history" className="flex items-center gap-3">
                     <History className="h-5 w-5" />
                     <span>History</span>
-                  </a>
+                  </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
-                <SidebarMenuButton asChild>
-                  <a href="/settings" className="flex items-center gap-3">
+                <SidebarMenuButton asChild isActive={isActive("/settings")}>
+                  <Link to="/settings" className="flex items-center gap-3">
                     <Settings className="h-5 w-5" />
                     <span>Settings</span>
-                  </a>
+                  </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+        
         <SidebarGroup>
-          <SidebarGroupLabel>Recent Generations</SidebarGroupLabel>
+          <SidebarGroupLabel>Quick Actions</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               <SidebarMenuItem>
-                <SidebarMenuButton className="justify-between" asChild>
-                  <a href="/history/123" className="flex items-center gap-3">
-                    <div className="flex items-center gap-3">
-                      <FileText className="h-5 w-5 text-muted-foreground" />
-                      <div className="flex flex-col items-start">
-                        <span>Boston, MA</span>
-                        <span className="text-xs text-muted-foreground">50 records</span>
-                      </div>
-                    </div>
-                    <span className="text-xs text-muted-foreground">2h ago</span>
-                  </a>
+                <SidebarMenuButton asChild>
+                  <Link to="/patients/search" className="flex items-center gap-3">
+                    <Search className="h-5 w-5 text-primary" />
+                    <span>Search Patients</span>
+                  </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
-                <SidebarMenuButton className="justify-between" asChild>
-                  <a href="/history/456" className="flex items-center gap-3">
-                    <div className="flex items-center gap-3">
-                      <FileText className="h-5 w-5 text-muted-foreground" />
-                      <div className="flex flex-col items-start">
-                        <span>Chicago, IL</span>
-                        <span className="text-xs text-muted-foreground">25 records</span>
-                      </div>
-                    </div>
-                    <span className="text-xs text-muted-foreground">1d ago</span>
-                  </a>
+                <SidebarMenuButton asChild>
+                  <Link to="/patients/new" className="flex items-center gap-3">
+                    <PlusCircle className="h-5 w-5 text-primary" />
+                    <span>Add New Patient</span>
+                  </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             </SidebarMenu>
@@ -123,19 +131,19 @@ export function AppSidebar() {
       <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton asChild>
-              <a href="/profile" className="flex items-center gap-3">
+            <SidebarMenuButton asChild isActive={isActive("/profile")}>
+              <Link to="/profile" className="flex items-center gap-3">
                 <User className="h-5 w-5" />
                 <span>Profile</span>
-              </a>
+              </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton asChild>
-              <a href="/sign-out" className="flex items-center gap-3">
+            <SidebarMenuButton onClick={handleSignOut}>
+              <div className="flex items-center gap-3">
                 <LogOut className="h-5 w-5" />
                 <span>Sign out</span>
-              </a>
+              </div>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
