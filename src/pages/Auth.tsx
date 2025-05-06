@@ -27,6 +27,8 @@ import {
 } from "@/components/ui/form";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
+import { AlertCircle, Loader2 } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 const loginSchema = z.object({
   email: z.string().email({ message: "Please enter a valid email address" }),
@@ -38,13 +40,20 @@ const signupSchema = loginSchema.extend({
   fullName: z.string().min(2, { message: "Full name is required" }),
 });
 
+const forgotPasswordSchema = z.object({
+  email: z.string().email({ message: "Please enter a valid email address" }),
+});
+
 type LoginFormValues = z.infer<typeof loginSchema>;
 type SignupFormValues = z.infer<typeof signupSchema>;
+type ForgotPasswordFormValues = z.infer<typeof forgotPasswordSchema>;
 
 const Auth = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [activeTab, setActiveTab] = useState("login");
-  const { user, signIn, signUp } = useAuth();
+  const [error, setError] = useState<string | null>(null);
+  const [resetEmailSent, setResetEmailSent] = useState(false);
+  const { user, signIn, signUp, resetPassword } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -66,13 +75,22 @@ const Auth = () => {
     },
   });
 
+  const forgotPasswordForm = useForm<ForgotPasswordFormValues>({
+    resolver: zodResolver(forgotPasswordSchema),
+    defaultValues: {
+      email: "",
+    },
+  });
+
   const onLoginSubmit = async (data: LoginFormValues) => {
     setIsLoading(true);
+    setError(null);
     try {
       await signIn(data.email, data.password);
-      navigate("/");
-    } catch (error) {
+      navigate("/dashboard");
+    } catch (error: any) {
       console.error("Login error:", error);
+      setError(error.message || "Failed to log in. Please try again.");
     } finally {
       setIsLoading(false);
     }
@@ -80,6 +98,7 @@ const Auth = () => {
 
   const onSignupSubmit = async (data: SignupFormValues) => {
     setIsLoading(true);
+    setError(null);
     try {
       await signUp(data.email, data.password, {
         username: data.username,
@@ -90,15 +109,34 @@ const Auth = () => {
         description: "Please check your email for verification instructions.",
       });
       setActiveTab("login");
-    } catch (error) {
+    } catch (error: any) {
       console.error("Signup error:", error);
+      setError(error.message || "Failed to create account. Please try again.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const onForgotPasswordSubmit = async (data: ForgotPasswordFormValues) => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      await resetPassword(data.email);
+      setResetEmailSent(true);
+      toast({
+        title: "Password reset email sent",
+        description: "Please check your email for password reset instructions.",
+      });
+    } catch (error: any) {
+      console.error("Password reset error:", error);
+      setError(error.message || "Failed to send reset email. Please try again.");
     } finally {
       setIsLoading(false);
     }
   };
 
   if (user) {
-    return <Navigate to="/" replace />;
+    return <Navigate to="/dashboard" replace />;
   }
 
   return (
@@ -106,19 +144,27 @@ const Auth = () => {
       <div className="w-full max-w-md">
         <div className="text-center mb-6 sm:mb-8">
           <div className="flex items-center justify-center gap-2 mb-2">
-            <div className="h-8 w-8 sm:h-10 sm:w-10 rounded-full bg-primary flex items-center justify-center">
-              <span className="font-bold text-lg sm:text-xl text-primary-foreground">IC</span>
+            <div className="h-12 w-12 sm:h-16 sm:w-16 rounded-full bg-primary flex items-center justify-center">
+              <span className="font-bold text-xl sm:text-2xl text-primary-foreground">IC</span>
             </div>
           </div>
-          <h1 className="text-xl sm:text-2xl font-bold">INTELLIC</h1>
-          <p className="text-slate-600">Clinical Notes Generator</p>
+          <h1 className="text-2xl sm:text-3xl font-bold">INTELLIC</h1>
+          <p className="text-slate-600">Synthetic EHR Notes & Data Generator</p>
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full grid-cols-2 mb-4">
+          <TabsList className="grid w-full grid-cols-3 mb-4">
             <TabsTrigger value="login">Login</TabsTrigger>
-            <TabsTrigger value="signup">Create Account</TabsTrigger>
+            <TabsTrigger value="signup">Sign Up</TabsTrigger>
+            <TabsTrigger value="forgot">Reset</TabsTrigger>
           </TabsList>
+
+          {error && (
+            <Alert variant="destructive" className="mb-4">
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
 
           <TabsContent value="login">
             <Card>
@@ -156,11 +202,27 @@ const Auth = () => {
                       )}
                     />
                     <Button type="submit" className="w-full" disabled={isLoading}>
-                      {isLoading ? "Logging in..." : "Login"}
+                      {isLoading ? (
+                        <>
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          Logging in...
+                        </>
+                      ) : (
+                        "Login"
+                      )}
                     </Button>
                   </form>
                 </Form>
               </CardContent>
+              <CardFooter className="flex justify-center pt-0">
+                <Button 
+                  variant="link" 
+                  className="text-sm text-muted-foreground"
+                  onClick={() => setActiveTab("forgot")}
+                >
+                  Forgot password?
+                </Button>
+              </CardFooter>
             </Card>
           </TabsContent>
 
@@ -226,11 +288,77 @@ const Auth = () => {
                       )}
                     />
                     <Button type="submit" className="w-full" disabled={isLoading}>
-                      {isLoading ? "Creating account..." : "Create account"}
+                      {isLoading ? (
+                        <>
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          Creating account...
+                        </>
+                      ) : (
+                        "Create account"
+                      )}
                     </Button>
                   </form>
                 </Form>
               </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="forgot">
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-lg sm:text-xl">Reset Password</CardTitle>
+                <CardDescription>We'll send you a link to reset your password.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {resetEmailSent ? (
+                  <div className="text-center py-4">
+                    <p className="mb-4">Email sent! Check your inbox for the reset link.</p>
+                    <Button onClick={() => {
+                      setResetEmailSent(false);
+                      setActiveTab("login");
+                    }}>
+                      Back to Login
+                    </Button>
+                  </div>
+                ) : (
+                  <Form {...forgotPasswordForm}>
+                    <form onSubmit={forgotPasswordForm.handleSubmit(onForgotPasswordSubmit)} className="space-y-3 sm:space-y-4">
+                      <FormField
+                        control={forgotPasswordForm.control}
+                        name="email"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Email</FormLabel>
+                            <FormControl>
+                              <Input placeholder="email@example.com" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <Button type="submit" className="w-full" disabled={isLoading}>
+                        {isLoading ? (
+                          <>
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            Sending reset email...
+                          </>
+                        ) : (
+                          "Send reset email"
+                        )}
+                      </Button>
+                    </form>
+                  </Form>
+                )}
+              </CardContent>
+              <CardFooter className="flex justify-center pt-0">
+                <Button 
+                  variant="link" 
+                  className="text-sm text-muted-foreground"
+                  onClick={() => setActiveTab("login")}
+                >
+                  Remember your password?
+                </Button>
+              </CardFooter>
             </Card>
           </TabsContent>
         </Tabs>
