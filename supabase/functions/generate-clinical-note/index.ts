@@ -1,7 +1,6 @@
 
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { Database } from "../../../src/integrations/supabase/types.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.1.0";
 
 const openAIApiKey = Deno.env.get('OPENAI_API_KEY');
@@ -39,6 +38,7 @@ serve(async (req) => {
   }
 
   try {
+    console.log("Edge function called: generate-clinical-note");
     const { patientId, noteType, templateData } = await req.json() as NoteGenerationRequest;
     
     if (!patientId || !noteType) {
@@ -48,8 +48,10 @@ serve(async (req) => {
       );
     }
 
+    console.log(`Generating note of type: ${noteType} for patient: ${patientId}`);
+    
     // Create a Supabase client for fetching patient data
-    const supabase = createClient<Database>(supabaseUrl, supabaseServiceKey);
+    const supabase = createClient(supabaseUrl, supabaseServiceKey);
     
     // Fetch patient details
     const { data: patient, error: patientError } = await supabase
@@ -65,6 +67,8 @@ serve(async (req) => {
         { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
+
+    console.log(`Patient found: ${patient.first_name} ${patient.last_name}`);
 
     // Fetch conditions if not provided
     let conditions = templateData?.conditions || [];
@@ -113,9 +117,13 @@ serve(async (req) => {
       labResults: templateData?.labResults
     };
 
+    console.log("Patient data prepared for OpenAI", JSON.stringify(patientInfo));
+
     // Create the system prompt based on note type
     const systemPrompt = getSystemPromptForNoteType(noteType, patientInfo);
 
+    console.log("Sending request to OpenAI");
+    
     // Generate the note using OpenAI
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
@@ -143,6 +151,8 @@ serve(async (req) => {
     }
 
     const data = await response.json();
+    console.log("Received response from OpenAI");
+    
     const generatedNote = data.choices[0].message.content;
 
     // Create a title for the note
@@ -157,6 +167,8 @@ serve(async (req) => {
       const procedures = ['Appendectomy', 'Cholecystectomy', 'Hernia Repair', 'Knee Arthroscopy'];
       title = `${procedures[Math.floor(Math.random() * procedures.length)]} - Op Report`;
     }
+
+    console.log(`Saving note with title: ${title}`);
 
     // Store the generated note in the database
     const { data: noteData, error: noteError } = await supabase
@@ -180,6 +192,8 @@ serve(async (req) => {
         { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
+
+    console.log("Note successfully created and saved to database");
 
     return new Response(
       JSON.stringify({ success: true, note: noteData }),
