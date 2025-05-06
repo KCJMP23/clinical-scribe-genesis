@@ -104,13 +104,13 @@ const Auth = () => {
   return (
     <div className="flex items-center justify-center min-h-screen bg-slate-50 p-4">
       <div className="w-full max-w-md">
-        <div className="text-center mb-8">
+        <div className="text-center mb-6 sm:mb-8">
           <div className="flex items-center justify-center gap-2 mb-2">
-            <div className="h-10 w-10 rounded-full bg-primary flex items-center justify-center">
-              <span className="font-bold text-xl text-primary-foreground">IC</span>
+            <div className="h-8 w-8 sm:h-10 sm:w-10 rounded-full bg-primary flex items-center justify-center">
+              <span className="font-bold text-lg sm:text-xl text-primary-foreground">IC</span>
             </div>
           </div>
-          <h1 className="text-2xl font-bold">INTELLIC</h1>
+          <h1 className="text-xl sm:text-2xl font-bold">INTELLIC</h1>
           <p className="text-slate-600">Clinical Notes Generator</p>
         </div>
 
@@ -122,13 +122,13 @@ const Auth = () => {
 
           <TabsContent value="login">
             <Card>
-              <CardHeader>
-                <CardTitle>Login</CardTitle>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-lg sm:text-xl">Login</CardTitle>
                 <CardDescription>Enter your credentials to access your account.</CardDescription>
               </CardHeader>
               <CardContent>
                 <Form {...loginForm}>
-                  <form onSubmit={loginForm.handleSubmit(onLoginSubmit)} className="space-y-4">
+                  <form onSubmit={loginForm.handleSubmit(onLoginSubmit)} className="space-y-3 sm:space-y-4">
                     <FormField
                       control={loginForm.control}
                       name="email"
@@ -166,13 +166,13 @@ const Auth = () => {
 
           <TabsContent value="signup">
             <Card>
-              <CardHeader>
-                <CardTitle>Create an account</CardTitle>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-lg sm:text-xl">Create an account</CardTitle>
                 <CardDescription>Fill in your details to get started.</CardDescription>
               </CardHeader>
               <CardContent>
                 <Form {...signupForm}>
-                  <form onSubmit={signupForm.handleSubmit(onSignupSubmit)} className="space-y-4">
+                  <form onSubmit={signupForm.handleSubmit(onSignupSubmit)} className="space-y-3 sm:space-y-4">
                     <FormField
                       control={signupForm.control}
                       name="email"

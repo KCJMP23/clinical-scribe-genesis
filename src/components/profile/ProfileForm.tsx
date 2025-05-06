@@ -26,11 +26,15 @@ const profileSchema = z.object({
 
 type ProfileFormValues = z.infer<typeof profileSchema>;
 
+interface ProfileData extends ProfileFormValues {
+  avatar_url?: string;
+}
+
 const ProfileForm = () => {
   const { user } = useAuth();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
-  const [profile, setProfile] = useState<ProfileFormValues | null>(null);
+  const [profile, setProfile] = useState<ProfileData | null>(null);
 
   const form = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
@@ -155,7 +159,7 @@ const ProfileForm = () => {
                 </FormItem>
               )}
             />
-            <Button type="submit" disabled={isLoading}>
+            <Button type="submit" disabled={isLoading} className="w-full sm:w-auto">
               {isLoading ? "Saving..." : "Save Changes"}
             </Button>
           </form>
