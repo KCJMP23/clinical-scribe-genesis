@@ -7,7 +7,8 @@ import {
   ImagingStudy, 
   DocumentReference,
   Bundle,
-  BundleEntry
+  BundleEntry,
+  Encounter
 } from 'fhir/r4';
 
 /**
@@ -160,20 +161,95 @@ export class FhirMapper {
   }
 
   /**
+   * Maps an encounter from our database to FHIR Encounter resource
+   */
+  static mapEncounter(encounterData: any, patientId: string): Encounter {
+    return {
+      resourceType: 'Encounter',
+      id: encounterData.id,
+      status: encounterData.status || 'finished',
+      class: {
+        system: 'http://terminology.hl7.org/CodeSystem/v3-ActCode',
+        code: encounterData.encounter_type || 'AMB',
+        display: this.getEncounterClassDisplay(encounterData.encounter_type || 'AMB')
+      },
+      subject: {
+        reference: `Patient/${patientId}`
+      },
+      period: {
+        start: encounterData.start_date,
+        end: encounterData.end_date
+      },
+      location: encounterData.location ? [
+        {
+          location: {
+            display: encounterData.location
+          }
+        }
+      ] : undefined
+    };
+  }
+  
+  /**
+   * Get display text for encounter class code
+   */
+  private static getEncounterClassDisplay(code: string): string {
+    const classMap: Record<string, string> = {
+      'AMB': 'Ambulatory',
+      'EMER': 'Emergency',
+      'IMP': 'Inpatient',
+      'ACUTE': 'Inpatient Acute',
+      'NONAC': 'Inpatient Non-Acute',
+      'OBSENC': 'Observation Encounter',
+      'PRENC': 'Pre-admission',
+      'SS': 'Short Stay',
+      'VR': 'Virtual'
+    };
+    
+    return classMap[code] || 'Other';
+  }
+
+  /**
    * Maps a medical note to a FHIR DocumentReference resource
    */
   static mapNote(noteData: any, patientId: string): DocumentReference {
+    // Map note types to LOINC codes where possible
+    const loincCode = this.getNoteTypeLoincCode(noteData.type);
+    
     return {
       resourceType: 'DocumentReference',
       id: noteData.id,
       status: 'current',
       type: {
+        coding: loincCode ? [
+          {
+            system: 'http://loinc.org',
+            code: loincCode.code,
+            display: loincCode.display
+          }
+        ] : undefined,
         text: noteData.type
       },
+      category: [
+        {
+          coding: [
+            {
+              system: 'http://loinc.org',
+              code: '18842-5',
+              display: 'Discharge summary'
+            }
+          ]
+        }
+      ],
       subject: {
         reference: `Patient/${patientId}`
       },
       date: noteData.created_at,
+      author: noteData.author_id ? [
+        {
+          reference: `Practitioner/${noteData.author_id}`
+        }
+      ] : undefined,
       content: [
         {
           attachment: {
@@ -185,6 +261,27 @@ export class FhirMapper {
       ]
     };
   }
+  
+  /**
+   * Map note types to LOINC codes
+   */
+  private static getNoteTypeLoincCode(noteType: string): { code: string, display: string } | null {
+    const typeMap: Record<string, { code: string, display: string }> = {
+      'SOAP Note': { code: '34109-9', display: 'Outpatient Note' },
+      'Progress Note': { code: '11506-3', display: 'Progress note' },
+      'H&P': { code: '34117-2', display: 'History and physical note' },
+      'Discharge Summary': { code: '18842-5', display: 'Discharge summary' },
+      'Radiology Report': { code: '68604-8', display: 'Radiology Report' },
+      'Operative Report': { code: '11504-8', display: 'Surgical operation note' },
+      'Consultation Note': { code: '11488-4', display: 'Consultation note' },
+      'Echocardiogram Report': { code: '18745-0', display: 'Cardiac Echo study' },
+      'Pathology Report': { code: '11526-1', display: 'Pathology report' },
+      'Emergency Department Note': { code: '18761-7', display: 'ED Note' },
+      'Neurology Consult': { code: '11488-4', display: 'Neurology Consultation note' }
+    };
+    
+    return typeMap[noteType] || null;
+  }
 
   /**
    * Creates a FHIR Bundle containing patient data and related resources
@@ -195,7 +292,8 @@ export class FhirMapper {
     medications: any[] = [], 
     labs: any[] = [],
     imaging: any[] = [],
-    notes: any[] = []
+    notes: any[] = [],
+    encounters: any[] = []
   ): Bundle {
     const entries: BundleEntry[] = [];
     
@@ -235,6 +333,14 @@ export class FhirMapper {
       entries.push({
         fullUrl: `urn:uuid:${img.id}`,
         resource: this.mapImaging(img, patientData.id)
+      });
+    });
+    
+    // Add encounters
+    encounters.forEach(encounter => {
+      entries.push({
+        fullUrl: `urn:uuid:${encounter.id}`,
+        resource: this.mapEncounter(encounter, patientData.id)
       });
     });
     

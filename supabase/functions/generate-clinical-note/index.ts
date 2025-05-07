@@ -23,9 +23,52 @@ interface NoteGenerationRequest {
     vitals?: Record<string, string>;
     labResults?: Record<string, string>;
   };
+  detailLevel?: 'low' | 'medium' | 'high';
+  customInstructions?: string;
   saveToDatabase?: boolean;
   batch?: boolean;
 }
+
+// Medical terminology and synonyms for more varied language
+const MEDICAL_SYNONYMS = {
+  "heart failure": ["cardiac failure", "congestive heart failure", "CHF", "left ventricular failure"],
+  "diabetes": ["diabetes mellitus", "DM", "hyperglycemia"],
+  "hypertension": ["high blood pressure", "HTN", "elevated BP"],
+  "myocardial infarction": ["heart attack", "MI", "cardiac infarction", "STEMI", "NSTEMI"],
+  "kidney disease": ["renal disease", "nephropathy", "CKD", "chronic kidney disease"],
+  "prescribed": ["ordered", "started on", "initiated", "recommended", "continued on"],
+  "discontinued": ["stopped", "held", "discontinued", "ceased"],
+  "improved": ["ameliorated", "resolved", "better", "decreased", "diminished"],
+  "worsened": ["deteriorated", "increased", "exacerbated", "aggravated"],
+  "normal": ["unremarkable", "within normal limits", "WNL", "unchanged"],
+  "elevated": ["increased", "high", "above reference range", "abnormally high"],
+  "management": ["treatment", "therapy", "care plan", "approach", "intervention"],
+};
+
+// Rating scales by condition for more specific language
+const CONDITION_SPECIFIC_LANGUAGE = {
+  "heart failure": {
+    "classifications": ["NYHA Class I", "NYHA Class II", "NYHA Class III", "NYHA Class IV"],
+    "symptoms": ["dyspnea on exertion", "orthopnea", "paroxysmal nocturnal dyspnea", "peripheral edema", "jugular venous distention"],
+    "medications": ["ACE inhibitor", "beta blocker", "loop diuretic", "aldosterone antagonist", "ARNI"],
+    "tests": ["echocardiogram", "BNP", "NT-proBNP", "chest x-ray", "6-minute walk test"],
+    "parameters": ["ejection fraction", "E/A ratio", "pulmonary artery pressure", "JVP"]
+  },
+  "diabetes": {
+    "classifications": ["Type 1", "Type 2", "Gestational", "LADA", "MODY"],
+    "symptoms": ["polyuria", "polydipsia", "polyphagia", "weight loss", "fatigue"],
+    "medications": ["insulin", "metformin", "SGLT2 inhibitor", "GLP-1 agonist", "DPP-4 inhibitor"],
+    "tests": ["A1C", "fasting glucose", "glucose tolerance test", "continuous glucose monitoring"],
+    "parameters": ["blood glucose", "A1C", "microalbumin", "ketones"]
+  },
+  "hypertension": {
+    "classifications": ["Stage 1", "Stage 2", "Resistant", "White coat", "Masked"],
+    "symptoms": ["headache", "dizziness", "visual changes", "chest pain", "shortness of breath"],
+    "medications": ["ACE inhibitor", "ARB", "calcium channel blocker", "thiazide diuretic", "beta blocker"],
+    "tests": ["ambulatory blood pressure monitoring", "echocardiogram", "renal function panel"],
+    "parameters": ["systolic pressure", "diastolic pressure", "mean arterial pressure"]
+  }
+};
 
 // Rate limiting setup
 const RATE_LIMIT = 10; // requests per minute
@@ -211,7 +254,8 @@ serve(async (req) => {
     }
     
     // Continue with standard single-patient request handling
-    const { patientId, noteType, templateData, saveToDatabase = true } = requestData as NoteGenerationRequest;
+    const noteRequest = requestData as NoteGenerationRequest;
+    const { patientId, noteType, templateData, detailLevel = "medium", customInstructions, saveToDatabase = true } = noteRequest;
     
     console.log(`Generating note of type: ${noteType} for patient: ${patientId}`);
     
@@ -233,7 +277,7 @@ serve(async (req) => {
     console.log(`Patient found: ${patient.first_name} ${patient.last_name}`);
 
     // Generate and return note
-    const noteResult = await generateNoteForPatient(patient, noteType, templateData, saveToDatabase, auth.userId, supabase);
+    const noteResult = await generateNoteForPatient(patient, noteType, templateData, detailLevel, customInstructions, saveToDatabase, auth.userId, supabase);
     
     return new Response(
       JSON.stringify(noteResult),
@@ -254,7 +298,7 @@ serve(async (req) => {
  */
 async function handleBatchNoteGeneration(requestData: NoteGenerationRequest, supabase: any, userId: string) {
   try {
-    const { patientIds, noteType, templateData, saveToDatabase = true } = requestData;
+    const { patientIds, noteType, templateData, detailLevel = "medium", customInstructions, saveToDatabase = true } = requestData;
     
     if (!patientIds || patientIds.length === 0) {
       return new Response(
@@ -287,7 +331,16 @@ async function handleBatchNoteGeneration(requestData: NoteGenerationRequest, sup
     for (const patient of patients) {
       try {
         console.log(`Processing patient: ${patient.first_name} ${patient.last_name}`);
-        const result = await generateNoteForPatient(patient, noteType, templateData, saveToDatabase, userId, supabase);
+        const result = await generateNoteForPatient(
+          patient, 
+          noteType, 
+          templateData, 
+          detailLevel,
+          customInstructions,
+          saveToDatabase, 
+          userId, 
+          supabase
+        );
         
         results.push({
           patientId: patient.id,
@@ -329,30 +382,73 @@ async function handleBatchNoteGeneration(requestData: NoteGenerationRequest, sup
 /**
  * Generate a clinical note for a single patient
  */
-async function generateNoteForPatient(patient: any, noteType: string, templateData: any, saveToDatabase: boolean, userId: string, supabase: any) {
+async function generateNoteForPatient(
+  patient: any, 
+  noteType: string, 
+  templateData: any, 
+  detailLevel: string,
+  customInstructions: string | undefined,
+  saveToDatabase: boolean, 
+  userId: string, 
+  supabase: any
+) {
   try {
+    // Fetch patient's encounters to get accurate dates for notes
+    const { data: encounters } = await supabase
+      .from('encounters')
+      .select('*')
+      .eq('patient_id', patient.id)
+      .order('encounter_date', { ascending: false })
+      .limit(5);
+    
+    // Use most recent encounter date if available, otherwise use current date
+    const noteDate = encounters && encounters.length > 0 ? 
+      new Date(encounters[0].encounter_date) : new Date();
+    
+    // Format note date
+    const formattedNoteDate = noteDate.toISOString().split('T')[0];
+    
     // Fetch conditions if not provided
     let conditions = templateData?.conditions || [];
     if (conditions.length === 0) {
       const { data: conditionsData } = await supabase
         .from('conditions')
-        .select('name, status')
+        .select('name, status, onset_date')
         .eq('patient_id', patient.id);
       
-      conditions = conditionsData?.map((c: any) => `${c.name} (${c.status})`) || [];
+      conditions = conditionsData?.map((c: any) => {
+        const onsetDateStr = c.onset_date ? ` (onset: ${c.onset_date})` : '';
+        return `${c.name} (${c.status})${onsetDateStr}`;
+      }) || [];
     }
+
+    // Check for condition-specific language needs
+    const conditionKeywords = Object.keys(CONDITION_SPECIFIC_LANGUAGE);
+    const patientConditions = conditions.map((c: string) => c.toLowerCase());
+    const specificConditions = conditionKeywords.filter(condition => 
+      patientConditions.some(pc => pc.includes(condition))
+    );
 
     // Fetch medications if not provided
     let medications = templateData?.medications || [];
     if (medications.length === 0) {
       const { data: medicationsData } = await supabase
         .from('medications')
-        .select('name, dosage, frequency')
-        .eq('patient_id', patient.id)
-        .eq('active', true);
+        .select('name, dosage, frequency, active')
+        .eq('patient_id', patient.id);
       
-      medications = medicationsData?.map((m: any) => `${m.name} ${m.dosage} ${m.frequency}`) || [];
+      medications = medicationsData?.map((m: any) => `${m.name} ${m.dosage} ${m.frequency}${m.active ? '' : ' (inactive)'}`) || [];
     }
+
+    // Fetch recent lab results
+    const { data: labsData } = await supabase
+      .from('labs')
+      .select('*')
+      .eq('patient_id', patient.id)
+      .order('test_date', { ascending: false })
+      .limit(5);
+    
+    const labResults = labsData?.map((lab: any) => `${lab.test_name}: ${lab.result}${lab.reference_range ? ` (ref: ${lab.reference_range})` : ''}`) || [];
 
     // Calculate patient age
     const birthDate = new Date(patient.date_of_birth);
@@ -366,20 +462,30 @@ async function generateNoteForPatient(patient: any, noteType: string, templateDa
       name: `${patient.first_name} ${patient.last_name}`,
       age,
       gender: patient.gender,
+      dateOfBirth: patient.date_of_birth,
       conditions,
       medications,
+      recentEncounters: encounters || [],
+      labResults: labResults,
+      specificConditionDetails: {} as Record<string, any>,
+      noteDate: formattedNoteDate,
       vitals: templateData?.vitals || {
         "BP": "120/80",
         "HR": "72",
         "RR": "16",
         "Temp": "98.6°F",
         "SpO2": "98%"
-      },
-      labResults: templateData?.labResults
+      }
     };
+    
+    // Add condition-specific details if relevant
+    specificConditions.forEach(condition => {
+      const details = CONDITION_SPECIFIC_LANGUAGE[condition as keyof typeof CONDITION_SPECIFIC_LANGUAGE];
+      patientInfo.specificConditionDetails[condition] = details;
+    });
 
-    // Create the system prompt based on note type
-    const systemPrompt = getSystemPromptForNoteType(noteType, patientInfo);
+    // Create the system prompt based on note type and detail level
+    const systemPrompt = getSystemPromptForNoteType(noteType, patientInfo, detailLevel, customInstructions);
     
     // Generate the note using OpenAI
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -392,7 +498,7 @@ async function generateNoteForPatient(patient: any, noteType: string, templateDa
         model: 'gpt-4o-mini',
         messages: [
           { role: 'system', content: systemPrompt },
-          { role: 'user', content: `Generate a realistic ${noteType} for ${patientInfo.name}.` }
+          { role: 'user', content: `Generate a realistic ${noteType} for ${patientInfo.name} dated ${formattedNoteDate}.` }
         ],
         temperature: 0.7,
       }),
@@ -410,17 +516,17 @@ async function generateNoteForPatient(patient: any, noteType: string, templateDa
     const data = await response.json();
     const generatedNote = sanitize(data.choices[0].message.content);
 
-    // Create a title for the note
-    let title = `${noteType} - ${new Date().toLocaleDateString()}`;
+    // Create a title for the note with the actual note date
+    let title = `${noteType} - ${formattedNoteDate}`;
     
     if (noteType === 'Discharge Summary') {
-      title = `Discharge Summary - ${patientInfo.name}`;
+      title = `Discharge Summary - ${patientInfo.name} - ${formattedNoteDate}`;
     } else if (noteType === 'Radiology Report') {
       const imagingTypes = ['Chest X-ray', 'MRI Brain', 'CT Abdomen', 'Ultrasound'];
-      title = `${imagingTypes[Math.floor(Math.random() * imagingTypes.length)]} Report`;
+      title = `${imagingTypes[Math.floor(Math.random() * imagingTypes.length)]} Report - ${formattedNoteDate}`;
     } else if (noteType === 'Operative Report') {
       const procedures = ['Appendectomy', 'Cholecystectomy', 'Hernia Repair', 'Knee Arthroscopy'];
-      title = `${procedures[Math.floor(Math.random() * procedures.length)]} - Op Report`;
+      title = `${procedures[Math.floor(Math.random() * procedures.length)]} - Op Report - ${formattedNoteDate}`;
     }
 
     // Prepare the response object with the generated note
@@ -429,10 +535,11 @@ async function generateNoteForPatient(patient: any, noteType: string, templateDa
       type: noteType,
       title: sanitize(title),
       content: generatedNote,
+      created_at: formattedNoteDate, // Use the encounter date for more realism
       author_id: userId, // Add the authenticated user as the author
     };
 
-    // Only store the note in the database if requested (default: true)
+    // Only store the note in the database if requested
     if (saveToDatabase) {
       // Store the generated note in the database
       const { data: noteData, error: noteError } = await supabase
@@ -470,7 +577,7 @@ async function generateNoteForPatient(patient: any, noteType: string, templateDa
  */
 async function handleFhirBundleRequest(requestData: any, req: Request, userId?: string) {
   try {
-    const { fhirBundle, noteType, saveToDatabase = false } = requestData;
+    const { fhirBundle, noteType, saveToDatabase = false, detailLevel = "medium", customInstructions } = requestData;
     
     // Extract patient information from FHIR bundle
     const patientResource = fhirBundle.entry?.find((e: any) => e.resource?.resourceType === 'Patient')?.resource;
@@ -501,6 +608,13 @@ async function handleFhirBundleRequest(requestData: any, req: Request, userId?: 
       const condition = e.resource;
       return `${condition.code?.text || condition.code?.coding?.[0]?.display || 'Unknown condition'} (${condition.clinicalStatus?.coding?.[0]?.code || 'active'})`;
     });
+
+    // Check for condition-specific language needs
+    const conditionKeywords = Object.keys(CONDITION_SPECIFIC_LANGUAGE);
+    const patientConditions = conditions.map((c: string) => c.toLowerCase());
+    const specificConditions = conditionKeywords.filter(condition => 
+      patientConditions.some(pc => pc.includes(condition))
+    );
     
     // Extract medications from FHIR bundle
     const medicationResources = fhirBundle.entry?.filter((e: any) => 
@@ -519,6 +633,24 @@ async function handleFhirBundleRequest(requestData: any, req: Request, userId?: 
                      med.dosageInstruction?.[0]?.timing?.code?.coding?.[0]?.display || '';
       return `${name} ${dosage} ${timing}`.trim();
     });
+
+    // Extract encounters from FHIR bundle for temporal consistency
+    const encounterResources = fhirBundle.entry?.filter((e: any) => e.resource?.resourceType === 'Encounter') || [];
+    const encounters = encounterResources.map((e: any) => {
+      const enc = e.resource;
+      return {
+        date: enc.period?.start || today.toISOString(),
+        type: enc.type?.[0]?.coding?.[0]?.display || 'Office Visit',
+        status: enc.status || 'finished'
+      };
+    }).sort((a: any, b: any) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+    // Use most recent encounter date if available, otherwise use current date
+    const noteDate = encounters && encounters.length > 0 ? 
+      new Date(encounters[0].date) : today;
+    
+    // Format note date
+    const formattedNoteDate = noteDate.toISOString().split('T')[0];
     
     // Extract vitals from Observation resources
     const vitalResources = fhirBundle.entry?.filter((e: any) => 
@@ -563,11 +695,21 @@ async function handleFhirBundleRequest(requestData: any, req: Request, userId?: 
       name: `${firstName} ${lastName}`,
       age,
       gender,
+      dateOfBirth: birthDate,
       conditions,
       medications,
+      recentEncounters: encounters || [],
       vitals,
+      specificConditionDetails: {} as Record<string, any>,
+      noteDate: formattedNoteDate,
       labResults: {}
     };
+    
+    // Add condition-specific details if relevant
+    specificConditions.forEach(condition => {
+      const details = CONDITION_SPECIFIC_LANGUAGE[condition as keyof typeof CONDITION_SPECIFIC_LANGUAGE];
+      patientInfo.specificConditionDetails[condition] = details;
+    });
     
     // Extract lab results from Observation resources
     const labResources = fhirBundle.entry?.filter((e: any) => 
@@ -592,7 +734,7 @@ async function handleFhirBundleRequest(requestData: any, req: Request, userId?: 
     console.log("Patient data extracted from FHIR bundle", JSON.stringify(patientInfo));
     
     // Create the system prompt based on note type
-    const systemPrompt = getSystemPromptForNoteType(noteType, patientInfo);
+    const systemPrompt = getSystemPromptForNoteType(noteType, patientInfo, detailLevel, customInstructions);
     
     console.log("Sending request to OpenAI");
     
@@ -607,7 +749,7 @@ async function handleFhirBundleRequest(requestData: any, req: Request, userId?: 
         model: 'gpt-4o-mini',
         messages: [
           { role: 'system', content: systemPrompt },
-          { role: 'user', content: `Generate a realistic ${noteType} for ${patientInfo.name}.` }
+          { role: 'user', content: `Generate a realistic ${noteType} for ${patientInfo.name} dated ${formattedNoteDate}.` }
         ],
         temperature: 0.7,
       }),
@@ -627,17 +769,17 @@ async function handleFhirBundleRequest(requestData: any, req: Request, userId?: 
     
     const generatedNote = sanitize(data.choices[0].message.content);
     
-    // Create a title for the note
-    let title = `${noteType} - ${new Date().toLocaleDateString()}`;
+    // Create a title for the note with the actual note date
+    let title = `${noteType} - ${formattedNoteDate}`;
     
     if (noteType === 'Discharge Summary') {
-      title = `Discharge Summary - ${patientInfo.name}`;
+      title = `Discharge Summary - ${patientInfo.name} - ${formattedNoteDate}`;
     } else if (noteType === 'Radiology Report') {
       const imagingTypes = ['Chest X-ray', 'MRI Brain', 'CT Abdomen', 'Ultrasound'];
-      title = `${imagingTypes[Math.floor(Math.random() * imagingTypes.length)]} Report`;
+      title = `${imagingTypes[Math.floor(Math.random() * imagingTypes.length)]} Report - ${formattedNoteDate}`;
     } else if (noteType === 'Operative Report') {
       const procedures = ['Appendectomy', 'Cholecystectomy', 'Hernia Repair', 'Knee Arthroscopy'];
-      title = `${procedures[Math.floor(Math.random() * procedures.length)]} - Op Report`;
+      title = `${procedures[Math.floor(Math.random() * procedures.length)]} - Op Report - ${formattedNoteDate}`;
     }
     
     // Prepare the response object with the generated note
@@ -647,6 +789,7 @@ async function handleFhirBundleRequest(requestData: any, req: Request, userId?: 
       content: generatedNote,
       fhir_patient_id: patientResource.id,
       author_id: userId, // Add the authenticated user as the author
+      created_at: formattedNoteDate, // Use the encounter date for more realism
     };
     
     // Save to database if requested and we have Supabase access
@@ -740,26 +883,72 @@ async function handleFhirBundleRequest(requestData: any, req: Request, userId?: 
   }
 }
 
-function getSystemPromptForNoteType(noteType: string, patientInfo: any): string {
+/**
+ * Get an enhanced system prompt for note generation
+ */
+function getSystemPromptForNoteType(
+  noteType: string, 
+  patientInfo: any,
+  detailLevel: string = "medium",
+  customInstructions?: string
+): string {
+  // Base instructions that apply to all note types
   const commonInstructions = `
   You are an experienced healthcare provider writing clinical notes. Your task is to generate a realistic, detailed ${noteType} for a patient named ${patientInfo.name}, a ${patientInfo.age}-year-old ${patientInfo.gender.toLowerCase()}.
 
   Patient information:
+  - Date of Birth: ${patientInfo.dateOfBirth}
   - Conditions: ${patientInfo.conditions.join(', ') || 'None documented'}
   - Current medications: ${patientInfo.medications.join(', ') || 'None'}
   - Recent vitals: ${Object.entries(patientInfo.vitals).map(([key, value]) => `${key}: ${value}`).join(', ')}
-  ${patientInfo.labResults ? `- Recent labs: ${Object.entries(patientInfo.labResults).map(([key, value]) => `${key}: ${value}`).join(', ')}` : ''}
+  ${Object.keys(patientInfo.labResults).length > 0 ? `- Recent labs: ${Object.entries(patientInfo.labResults).map(([key, value]) => `${key}: ${value}`).join(', ')}` : ''}
+  - Note date: ${patientInfo.noteDate}
+
+  Write this note AS IF IT WERE WRITTEN ON ${patientInfo.noteDate}.
 
   Please:
-  - Use appropriate medical abbreviations (pt, c/o, Dx, Rx, etc.) and telegraphic style in some sections
-  - Include realistic details that would be written by a busy clinician
+  - Use appropriate medical abbreviations (pt, c/o, Dx, Rx, etc.) and telegraphic style as clinically appropriate
+  - Include realistic details and complaints that would be written by a busy clinician
   - Vary thoroughness and writing style as if written by real clinical staff
   - Make it look authentic with occasional typos or common shorthand
+  - Include appropriate timestamps, dates, and time references
   `;
+
+  // Add condition-specific language for any relevant conditions
+  let conditionSpecificInstructions = '';
+  if (Object.keys(patientInfo.specificConditionDetails).length > 0) {
+    conditionSpecificInstructions = '\nFor this patient with their specific conditions, include appropriate condition-specific language:\n';
+    
+    Object.entries(patientInfo.specificConditionDetails).forEach(([condition, details]) => {
+      conditionSpecificInstructions += `- For ${condition}: Use terminology like ${(details as any).classifications.join(', ')}, symptoms like ${(details as any).symptoms.join(', ')}, and medications such as ${(details as any).medications.join(', ')}.\n`;
+    });
+  }
+
+  // Add instructions for variety in medical terminology
+  const synonymInstructions = `
+  Vary your medical terminology and phrasing by using synonyms and alternative phrasings. 
+  For example, use terms like "${MEDICAL_SYNONYMS['prescribed'].join('", "')}" interchangeably when discussing treatments.
+  `;
+
+  // Detail level adjustments
+  let detailLevelInstructions = '';
+  switch (detailLevel) {
+    case 'low':
+      detailLevelInstructions = 'Keep the note concise and focused on only the most essential information. Use more abbreviations and shorter sentences.';
+      break;
+    case 'high':
+      detailLevelInstructions = 'Make the note comprehensive and highly detailed. Include thorough assessments, specific measurements, detailed reasoning for clinical decisions, and rich contextual information.';
+      break;
+    default: // 'medium' is default
+      detailLevelInstructions = 'Provide a balanced amount of detail, focusing on clinically relevant information without excessive verbosity.';
+  }
+
+  // Note type specific instructions
+  let noteTypeSpecificInstructions = '';
 
   switch (noteType) {
     case 'SOAP Note':
-      return `${commonInstructions}
+      noteTypeSpecificInstructions = `
       Structure your note with the following sections:
       - S (Subjective): Patient's reported symptoms, concerns, and history
       - O (Objective): Vital signs, physical exam findings, lab/test results
@@ -767,20 +956,22 @@ function getSystemPromptForNoteType(noteType: string, patientInfo: any): string 
       - P (Plan): Treatment plan, medications, follow-up instructions
 
       Be concise but thorough, as if you're documenting a routine follow-up visit.`;
+      break;
 
     case 'Progress Note':
-      return `${commonInstructions}
+      noteTypeSpecificInstructions = `
       Structure your note to include:
-      - Brief patient identification and reason for hospitalization/follow-up
+      - Brief patient identification and reason for visit
       - Subjective: Current symptoms and patient's statements
       - Objective: Current vital signs, exam findings, lab results
       - Assessment: Current status of diagnoses
       - Plan: Next steps in treatment
 
-      Keep it brief and focused on changes in the patient's condition.`;
+      Keep it brief and focused on changes in the patient's condition since the last visit.`;
+      break;
 
-    case 'H&P': // History and Physical
-      return `${commonInstructions}
+    case 'H&P':
+      noteTypeSpecificInstructions = `
       Structure your note to include:
       - Chief Complaint (CC): Brief statement of the reason for visit
       - History of Present Illness (HPI): Detailed chronological description
@@ -796,9 +987,10 @@ function getSystemPromptForNoteType(noteType: string, patientInfo: any): string 
       - Plan
 
       This should be a comprehensive initial evaluation document.`;
+      break;
 
     case 'Discharge Summary':
-      return `${commonInstructions}
+      noteTypeSpecificInstructions = `
       Structure your note to include:
       - Date of Admission and Discharge
       - Admission Diagnosis
@@ -812,19 +1004,21 @@ function getSystemPromptForNoteType(noteType: string, patientInfo: any): string 
       - Follow-up Care
 
       This document should summarize the entire hospital stay.`;
+      break;
 
     case 'Radiology Report':
-      return `${commonInstructions}
+      noteTypeSpecificInstructions = `
       Structure your note to include:
       - Clinical History/Indication
       - Technique
       - Findings: Detailed description of observations
       - Impression: Summary assessment of findings
 
-      Be precise and use appropriate anatomical terminology.`;
+      Be precise and use appropriate anatomical terminology. Include measurements where appropriate.`;
+      break;
 
     case 'Operative Report':
-      return `${commonInstructions}
+      noteTypeSpecificInstructions = `
       Structure your note to include:
       - Preoperative Diagnosis
       - Postoperative Diagnosis
@@ -838,9 +1032,10 @@ function getSystemPromptForNoteType(noteType: string, patientInfo: any): string 
       - Disposition
 
       Use technical surgical terminology and describe the procedure step by step.`;
+      break;
 
     case 'Consultation Note':
-      return `${commonInstructions}
+      noteTypeSpecificInstructions = `
       Structure your note to include:
       - Reason for Consultation
       - History of Present Illness
@@ -851,9 +1046,10 @@ function getSystemPromptForNoteType(noteType: string, patientInfo: any): string 
       - Recommendations
 
       Be thorough in your assessment and clear in your recommendations to the referring provider.`;
+      break;
 
     case 'Echocardiogram Report':
-      return `${commonInstructions}
+      noteTypeSpecificInstructions = `
       Structure your note to include:
       - Indication
       - Technical Quality
@@ -866,8 +1062,71 @@ function getSystemPromptForNoteType(noteType: string, patientInfo: any): string 
       - Impression
 
       Include appropriate measurements and use standard cardiac terminology.`;
+      break;
+      
+    case 'Pathology Report':
+      noteTypeSpecificInstructions = `
+      Structure your note to include:
+      - Clinical Information
+      - Specimen Received
+      - Gross Description
+      - Microscopic Description
+      - Diagnosis/Impression
+      - Additional Comments or Recommendations
+      - Pathologist signature
+
+      Use precise pathologic terminology and classification systems.`;
+      break;
+      
+    case 'Neurology Consult':
+      noteTypeSpecificInstructions = `
+      Structure your note to include:
+      - Chief Complaint
+      - History of Present Illness
+      - Neurological Review of Systems
+      - Past Medical/Surgical History
+      - Medications and Allergies
+      - Social History
+      - Family History
+      - Detailed Neurological Examination (including mental status, cranial nerves, motor, sensory, reflexes, coordination, gait)
+      - Assessment with localization
+      - Plan/Recommendations
+
+      Include appropriate neurological terminology and assessment of neurological function.`;
+      break;
+      
+    case 'Emergency Department Note':
+      noteTypeSpecificInstructions = `
+      Structure your note to include:
+      - Chief Complaint
+      - Triage Information
+      - History of Present Illness
+      - Review of Systems
+      - Physical Examination
+      - Diagnostic Studies
+      - ED Course
+      - Medical Decision Making
+      - Diagnosis
+      - Disposition and Follow-up Plan
+
+      Focus on time-stamps and the progression of care in the emergency setting.`;
+      break;
 
     default:
-      return commonInstructions;
+      noteTypeSpecificInstructions = `
+      Structure your note in a clinically appropriate format for a ${noteType}, with clear sections for history, findings, assessment, and plan.
+      Include date, time, and appropriate identifiers.`;
+      break;
   }
+
+  // Combine all instructions, adding any custom instructions if provided
+  let finalPrompt = commonInstructions + conditionSpecificInstructions + synonymInstructions + 
+                    '\n\n' + detailLevelInstructions + '\n\n' + noteTypeSpecificInstructions;
+                    
+  // Add custom instructions if provided
+  if (customInstructions) {
+    finalPrompt += '\n\n' + 'Additional specific instructions:' + '\n' + customInstructions;
+  }
+
+  return finalPrompt;
 }
