@@ -33,7 +33,8 @@ export function ShareJobDialog({ jobId, isOpen, onClose, currentUser }: ShareDia
   useEffect(() => {
     if (isOpen && jobId) {
       fetchJobDetails();
-      fetchSharedUsers();
+      // Since we're just simulating for now, we'll initialize with an empty array
+      setSharedWith([]);
     }
   }, [isOpen, jobId]);
 
@@ -54,22 +55,6 @@ export function ShareJobDialog({ jobId, isOpen, onClose, currentUser }: ShareDia
     }
   };
 
-  const fetchSharedUsers = async () => {
-    if (!jobId) return;
-
-    try {
-      // This approach avoids using the 'shared_jobs' table that's causing type errors
-      // Instead, we can simulate the query result for now
-      // In a real implementation, we would need to ensure this table exists
-      
-      // Simulated query result - replace with real query once table is created
-      const sharedUsers: SharedJobUser[] = [];
-      setSharedWith(sharedUsers);
-    } catch (error) {
-      console.error("Error fetching shared users:", error);
-    }
-  };
-
   const handleShare = async () => {
     if (!email || !permission || !jobId || !currentUser) {
       toast({
@@ -83,27 +68,23 @@ export function ShareJobDialog({ jobId, isOpen, onClose, currentUser }: ShareDia
     setIsSubmitting(true);
 
     try {
-      // First find the user by email
+      // Find user by email
       const { data: userData, error: userError } = await supabase
         .from('profiles')
         .select('id')
-        .eq('email', email)
-        .single();
+        .eq('username', email)
+        .maybeSingle();
 
-      if (userError) {
+      if (userError || !userData) {
         throw new Error("User not found with this email");
       }
 
-      // Instead of directly inserting, we'll show a simulation message for now
-      // since the shared_jobs table isn't in the schema yet
-      
       toast({
         title: "Sharing simulated",
         description: `The job would be shared with ${email} with ${permission} permissions`,
       });
 
       setEmail("");
-      fetchSharedUsers();
 
     } catch (error: any) {
       toast({
@@ -120,13 +101,10 @@ export function ShareJobDialog({ jobId, isOpen, onClose, currentUser }: ShareDia
     if (!jobId || !userId) return;
 
     try {
-      // This would remove the share, but we're simulating since the table doesn't exist
       toast({
         title: "Access removed",
         description: "User's access would be removed in a real implementation",
       });
-
-      fetchSharedUsers();
     } catch (error: any) {
       toast({
         title: "Failed to remove access",
