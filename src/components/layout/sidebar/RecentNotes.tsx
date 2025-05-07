@@ -1,72 +1,82 @@
 
-import { Clock, FileText } from "lucide-react";
-import { Link } from "react-router-dom";
-import { format } from "date-fns";
-import {
-  SidebarGroup,
-  SidebarGroupLabel,
-  SidebarGroupContent,
-  SidebarMenu,
-  SidebarMenuItem,
-  SidebarMenuButton,
-} from "@/components/ui/sidebar";
 import { useRecentNotes } from "@/hooks/useRecentNotes";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { Button } from "@/components/ui/button";
+import { FileText, FileEdit } from "lucide-react";
+import { Link } from "react-router-dom";
+import { cn } from "@/lib/utils";
+import { format } from "date-fns";
 
 export function RecentNotes() {
-  const { recentNotes, loading } = useRecentNotes();
+  const { recentNotes, loading } = useRecentNotes(5);
 
   const formatDate = (dateString: string) => {
     try {
-      return format(new Date(dateString), 'MMM d, yyyy');
+      return format(new Date(dateString), 'MMM d');
     } catch (e) {
       return dateString;
     }
   };
 
+  if (loading) {
+    return (
+      <div className="space-y-2">
+        <h2 className="text-xs font-medium text-muted-foreground">Recent Notes</h2>
+        <div className="space-y-1.5">
+          {Array(3).fill(null).map((_, i) => (
+            <div key={i} className="h-8 bg-muted/50 rounded-md animate-pulse"></div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (recentNotes.length === 0) {
+    return (
+      <div className="space-y-2">
+        <h2 className="text-xs font-medium text-muted-foreground">Recent Notes</h2>
+        <p className="text-xs text-muted-foreground">No recent notes found.</p>
+        <Button asChild variant="ghost" size="sm" className="w-full justify-start">
+          <Link to="/note-generation">
+            <FileEdit className="mr-2 h-4 w-4" />
+            Create a note
+          </Link>
+        </Button>
+      </div>
+    );
+  }
+
   return (
-    <SidebarGroup>
-      <SidebarGroupLabel>Recent Notes</SidebarGroupLabel>
-      <SidebarGroupContent>
-        <ScrollArea className="max-h-[300px]">
-          <SidebarMenu>
-            {loading ? (
-              <div className="px-3 py-2 text-sm text-muted-foreground">
-                Loading recent notes...
-              </div>
-            ) : recentNotes.length > 0 ? (
-              recentNotes.map((note) => (
-                <SidebarMenuItem key={note.id}>
-                  <SidebarMenuButton asChild>
-                    <Link to={`/patients/${note.patient_id}`} className="flex flex-col gap-1 py-2">
-                      <div className="flex items-center gap-2">
-                        <FileText className="h-4 w-4 text-primary shrink-0" />
-                        <span className="truncate">{note.title}</span>
-                      </div>
-                      <div className="flex flex-col xs:flex-row xs:justify-between xs:items-center text-xs text-muted-foreground pl-6">
-                        <span className="truncate">{note.patient_name}</span>
-                        <span className="text-right xs:text-left">{formatDate(note.created_at)}</span>
-                      </div>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))
-            ) : (
-              <div className="px-3 py-2 text-sm text-muted-foreground">
-                No recent notes
-              </div>
-            )}
-            <SidebarMenuItem>
-              <SidebarMenuButton asChild>
-                <Link to="/history" className="flex items-center gap-3 mt-2 text-primary">
-                  <Clock className="h-4 w-4" />
-                  <span>View all notes</span>
-                </Link>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          </SidebarMenu>
-        </ScrollArea>
-      </SidebarGroupContent>
-    </SidebarGroup>
+    <div className="space-y-2">
+      <h2 className="text-xs font-medium text-muted-foreground">Recent Notes</h2>
+      <div className="space-y-1">
+        {recentNotes.map((note) => (
+          <Button
+            key={note.id}
+            asChild
+            variant="ghost"
+            size="sm"
+            className="w-full justify-start text-xs"
+          >
+            <Link to={`/patients/${note.patient_id}`}>
+              <FileText className="mr-2 h-4 w-4" />
+              <span className="truncate flex-1 text-left">
+                {note.patient_name ? note.patient_name : "Patient"} - {note.type}
+              </span>
+              <span className={cn("ml-auto text-[10px]", 
+                "text-muted-foreground"
+              )}>
+                {formatDate(note.created_at)}
+              </span>
+            </Link>
+          </Button>
+        ))}
+      </div>
+      <Button asChild variant="ghost" size="sm" className="w-full justify-start">
+        <Link to="/db-seed">
+          <FileEdit className="mr-2 h-4 w-4" />
+          Seed Sample Data
+        </Link>
+      </Button>
+    </div>
   );
 }

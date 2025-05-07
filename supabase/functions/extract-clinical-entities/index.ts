@@ -1,151 +1,97 @@
 
-import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 
+// CORS headers for browser requests
 const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const HUGGING_FACE_API_KEY = Deno.env.get('HUGGING_FACE_ACCESS_TOKEN');
-
-serve(async (req) => {
+serve(async (req: Request) => {
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    // Parse request data
     const { text } = await req.json();
+
+    if (!text) {
+      throw new Error("Text parameter is required");
+    }
+
+    const apiKey = Deno.env.get("OPENAI_API_KEY");
+    if (!apiKey) {
+      throw new Error("OpenAI API key is not configured");
+    }
+
+    // Call OpenAI API to extract clinical entities
+    const response = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "gpt-4o",
+        messages: [
+          {
+            role: "system",
+            content: `You are a clinical NLP system that extracts medical entities from clinical notes. 
+            Extract the following entity types:
+            - PROBLEM (medical conditions, diagnoses, symptoms)
+            - TEST (diagnostic procedures, lab tests)
+            - TREATMENT (therapies, interventions)
+            - MEDICATION (drugs, dosages)
+            - ANATOMY (body parts, organs)
+            - PROCEDURE (surgical or medical procedures)
+            - DEVICE (medical devices)
+            
+            For each entity, return:
+            - The entity type (from the list above)
+            - The exact word or phrase (as it appears in the text)
+            - The start and end character indices in the original text
+            - A confidence score (between 0 and 1)
+            
+            Format the entities as a JSON array.`
+          },
+          {
+            role: "user",
+            content: text,
+          }
+        ],
+        temperature: 0.1,
+        response_format: { type: "json_object" }
+      }),
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(`OpenAI API error: ${JSON.stringify(errorData)}`);
+    }
+
+    const data = await response.json();
+    const content = data.choices[0].message.content;
+    const parsed = JSON.parse(content);
     
-    if (!text || typeof text !== 'string' || text.trim().length === 0) {
-      return new Response(
-        JSON.stringify({ error: 'No text provided for entity extraction' }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
-    }
+    // Process the entities to ensure they have all required fields and add an index
+    const entities = Array.isArray(parsed.entities) ? parsed.entities.map((entity: any, index: number) => ({
+      ...entity,
+      index,
+      start: typeof entity.start === 'number' ? entity.start : 0,
+      end: typeof entity.end === 'number' ? entity.end : 0,
+      score: typeof entity.score === 'number' ? entity.score : 0.95, // Default high confidence if not provided
+    })) : [];
 
-    // If we have a Hugging Face API key, use their inference API for better models
-    if (HUGGING_FACE_API_KEY) {
-      // Call the Hugging Face inference API for clinical NER
-      const response = await fetch('https://api-inference.huggingface.co/models/bvanaken/clinical-assertion-negation-biobert', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${HUGGING_FACE_API_KEY}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ inputs: text.slice(0, 5000) }), // Truncate to avoid token limits
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(`Hugging Face API error: ${JSON.stringify(error)}`);
-      }
-
-      const result = await response.json();
-      
-      // Format the entities for our UI
-      const entities = Array.isArray(result) ? formatHuggingFaceEntities(result) : [];
-      
-      return new Response(
-        JSON.stringify({ entities }),
-        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
-    } else {
-      // Without a Hugging Face key, use a simpler regex-based extraction
-      const entities = extractEntitiesWithRegex(text);
-      
-      return new Response(
-        JSON.stringify({ entities }),
-        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
-    }
-  } catch (error: any) {
-    console.error('Error during entity extraction:', error);
     return new Response(
-      JSON.stringify({ error: error.message || 'An error occurred during entity extraction' }),
-      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      JSON.stringify({ entities }),
+      { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
+  } catch (error) {
+    console.error("Error extracting clinical entities:", error);
+    return new Response(
+      JSON.stringify({ error: String(error) }),
+      { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 500 }
     );
   }
 });
-
-/**
- * Format entities from the Hugging Face API response
- */
-function formatHuggingFaceEntities(apiResponse: any[]): any[] {
-  const entities: any[] = [];
-  let index = 0;
-  
-  apiResponse.forEach((item) => {
-    if (item?.entity_group && item?.word && item?.entity_group !== 'O') {
-      entities.push({
-        entity: mapEntityType(item.entity_group),
-        word: item.word,
-        score: item.score || 0,
-        index: index++,
-        start: item.start,
-        end: item.end
-      });
-    }
-  });
-  
-  return entities;
-}
-
-/**
- * Map entity types to standardized format
- */
-function mapEntityType(entityType: string): string {
-  const typeMap: Record<string, string> = {
-    'PROBLEM': 'PROBLEM',
-    'DX': 'PROBLEM',
-    'DIAGNOSIS': 'PROBLEM',
-    'CONDITION': 'PROBLEM',
-    'SYMPTOM': 'PROBLEM',
-    'TEST': 'TEST',
-    'PROCEDURE': 'PROCEDURE',
-    'TREATMENT': 'TREATMENT',
-    'DRUG': 'MEDICATION',
-    'MEDICATION': 'MEDICATION',
-    'MED': 'MEDICATION',
-    'ANATOMY': 'ANATOMY',
-    'BODY': 'ANATOMY',
-  };
-  
-  const normalized = entityType.toUpperCase();
-  return typeMap[normalized] || normalized;
-}
-
-/**
- * Extract entities using regex patterns when no ML model is available
- */
-function extractEntitiesWithRegex(text: string): any[] {
-  const entities: any[] = [];
-  let index = 0;
-  
-  // Define common medical terminology patterns
-  const patterns = [
-    { entity: 'MEDICATION', pattern: /\b(?:aspirin|lisinopril|metoprolol|furosemide|metformin|atorvastatin|albuterol|insulin|warfarin|prednisone|gabapentin|hydrochlorothiazide|omeprazole|amlodipine)\b/gi },
-    { entity: 'PROBLEM', pattern: /\b(?:hypertension|diabetes|asthma|COPD|CHF|CAD|depression|anxiety|pneumonia|UTI|fracture|stroke|MI|seizure|arthritis)\b/gi },
-    { entity: 'TEST', pattern: /\b(?:CBC|BMP|CMP|A1C|MRI|CT scan|ultrasound|x-ray|ECG|EKG|echo|stress test|colonoscopy)\b/gi },
-    { entity: 'ANATOMY', pattern: /\b(?:heart|lung|kidney|liver|spleen|brain|colon|stomach|pancreas|thyroid|chest|abdomen|spine)\b/gi },
-    { entity: 'PROCEDURE', pattern: /\b(?:surgery|intubation|IV|catheter|biopsy|resection|amputation|transplant|injection|aspiration)\b/gi }
-  ];
-  
-  patterns.forEach(({ entity, pattern }) => {
-    let match;
-    while ((match = pattern.exec(text)) !== null) {
-      entities.push({
-        entity,
-        word: match[0],
-        score: 0.8,  // Default confidence score for regex matches
-        index: index++,
-        start: match.index,
-        end: match.index + match[0].length
-      });
-    }
-  });
-  
-  return entities;
-}

@@ -6,7 +6,6 @@ import { useToast } from "@/hooks/use-toast";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
 import { 
   FileText, 
   ClipboardList, 
@@ -19,7 +18,9 @@ import {
   Calendar,
   Download,
   Plus,
-  Brain
+  Brain,
+  Database,
+  FileJson
 } from "lucide-react";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -31,6 +32,9 @@ import { useNoteMemory } from "@/hooks/useNoteMemory";
 import { useAuth } from "@/contexts/AuthContext";
 import { ClinicalEntityExtraction } from "@/components/note-generation/ClinicalEntityExtraction";
 import { ClinicalEntityHighlighter } from "@/components/note-generation/ClinicalEntityHighlighter";
+import { TabularNoteViewer } from "@/components/TabularNoteViewer";
+import { BigQueryIntegration } from "@/components/BigQueryIntegration";
+import { FhirResourceViewer } from "@/components/FhirResourceViewer";
 
 interface Patient {
   id: string;
@@ -107,6 +111,7 @@ const PatientDetail = () => {
   const [isApplyingAI, setIsApplyingAI] = useState(false);
   const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null);
   const [extractedEntities, setExtractedEntities] = useState<any[]>([]);
+  const [viewMode, setViewMode] = useState<'traditional' | 'tabular' | 'fhir' | 'bigquery'>('traditional');
 
   useEffect(() => {
     if (id) {
@@ -438,333 +443,417 @@ const PatientDetail = () => {
           </div>
         </div>
         
-        {/* Chart tabs */}
-        <Tabs defaultValue="notes" className="w-full">
-          <TabsList className="mb-4 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm">
-            <TabsTrigger value="notes" className="gap-2">
-              <FileText className="h-4 w-4" />
-              <span className="hidden sm:inline">Notes</span>
-            </TabsTrigger>
-            <TabsTrigger value="medications" className="gap-2">
-              <Pill className="h-4 w-4" />
-              <span className="hidden sm:inline">Medications</span>
-            </TabsTrigger>
-            <TabsTrigger value="conditions" className="gap-2">
-              <Stethoscope className="h-4 w-4" />
-              <span className="hidden sm:inline">Conditions</span>
-            </TabsTrigger>
-            <TabsTrigger value="labs" className="gap-2">
-              <AlertCircle className="h-4 w-4" />
-              <span className="hidden sm:inline">Labs</span>
-            </TabsTrigger>
-            <TabsTrigger value="imaging" className="gap-2">
-              <Image className="h-4 w-4" />
-              <span className="hidden sm:inline">Imaging</span>
-            </TabsTrigger>
-          </TabsList>
-          
-          <TabsContent value="notes" className="mt-0">
-            <div className="flex justify-between mb-4 flex-wrap gap-2">
-              <Button 
-                variant="outline" 
-                size="sm" 
-                onClick={handleApplyAIToAllNotes}
-                disabled={isApplyingAI || !user || notes.length === 0}
-                className="flex items-center gap-1.5"
-              >
-                {isApplyingAI ? (
-                  <>
-                    <div className="animate-spin h-4 w-4" />
-                    Applying AI...
-                  </>
-                ) : (
-                  <>
-                    <Brain className="h-4 w-4" />
-                    Auto-Enhance All Notes
-                  </>
-                )}
-              </Button>
-
-              <Button 
-                variant="default" 
-                size="sm" 
-                onClick={() => setIsNoteDialogOpen(true)}
-                className="flex items-center gap-1.5"
-              >
-                <Plus className="h-4 w-4" />
-                Generate New Note
-              </Button>
-            </div>
+        {/* View mode selection */}
+        <div className="mb-6">
+          <div className="flex flex-wrap gap-2 p-2 bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 shadow-sm">
+            <Button 
+              variant={viewMode === 'traditional' ? 'default' : 'outline'}
+              onClick={() => setViewMode('traditional')}
+              className="flex-1"
+            >
+              <FileText className="mr-2 h-4 w-4" />
+              Traditional View
+            </Button>
+            <Button 
+              variant={viewMode === 'tabular' ? 'default' : 'outline'}
+              onClick={() => setViewMode('tabular')}
+              className="flex-1"
+            >
+              <ClipboardList className="mr-2 h-4 w-4" />
+              Tabular View
+            </Button>
+            <Button 
+              variant={viewMode === 'fhir' ? 'default' : 'outline'}
+              onClick={() => setViewMode('fhir')}
+              className="flex-1"
+            >
+              <FileJson className="mr-2 h-4 w-4" />
+              FHIR View
+            </Button>
+            <Button 
+              variant={viewMode === 'bigquery' ? 'default' : 'outline'}
+              onClick={() => setViewMode('bigquery')}
+              className="flex-1"
+            >
+              <Database className="mr-2 h-4 w-4" />
+              BigQuery
+            </Button>
+          </div>
+        </div>
+        
+        {viewMode === 'traditional' && (
+          <Tabs defaultValue="notes" className="w-full">
+            <TabsList className="mb-4 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm">
+              <TabsTrigger value="notes" className="gap-2">
+                <FileText className="h-4 w-4" />
+                <span className="hidden sm:inline">Notes</span>
+              </TabsTrigger>
+              <TabsTrigger value="medications" className="gap-2">
+                <Pill className="h-4 w-4" />
+                <span className="hidden sm:inline">Medications</span>
+              </TabsTrigger>
+              <TabsTrigger value="conditions" className="gap-2">
+                <Stethoscope className="h-4 w-4" />
+                <span className="hidden sm:inline">Conditions</span>
+              </TabsTrigger>
+              <TabsTrigger value="labs" className="gap-2">
+                <AlertCircle className="h-4 w-4" />
+                <span className="hidden sm:inline">Labs</span>
+              </TabsTrigger>
+              <TabsTrigger value="imaging" className="gap-2">
+                <Image className="h-4 w-4" />
+                <span className="hidden sm:inline">Imaging</span>
+              </TabsTrigger>
+            </TabsList>
             
-            {notes.length > 0 ? (
-              <div className="grid md:grid-cols-3 gap-4">
-                <div className="md:col-span-2 space-y-4">
-                  {notes.map((note) => (
-                    <Card key={note.id} className="overflow-hidden">
-                      <CardHeader className="py-3 flex flex-row items-center justify-between px-4">
-                        <div>
-                          <CardTitle className="text-lg">{note.title}</CardTitle>
-                          <div className="flex flex-wrap items-center gap-2 mt-1">
-                            <Badge variant="outline" className={cn("font-normal", getNoteTypeStyle(note.type))}>
-                              {note.type}
-                            </Badge>
-                            <span className="text-xs text-muted-foreground">
-                              {formatDate(note.created_at)}
-                            </span>
+            <TabsContent value="notes" className="mt-0">
+              <div className="flex justify-between mb-4 flex-wrap gap-2">
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  onClick={handleApplyAIToAllNotes}
+                  disabled={isApplyingAI || !user || notes.length === 0}
+                  className="flex items-center gap-1.5"
+                >
+                  {isApplyingAI ? (
+                    <>
+                      <div className="animate-spin h-4 w-4" />
+                      Applying AI...
+                    </>
+                  ) : (
+                    <>
+                      <Brain className="h-4 w-4" />
+                      Auto-Enhance All Notes
+                    </>
+                  )}
+                </Button>
+
+                <Button 
+                  variant="default" 
+                  size="sm" 
+                  onClick={() => setIsNoteDialogOpen(true)}
+                  className="flex items-center gap-1.5"
+                >
+                  <Plus className="h-4 w-4" />
+                  Generate New Note
+                </Button>
+              </div>
+              
+              {notes.length > 0 ? (
+                <div className="grid md:grid-cols-3 gap-4">
+                  <div className="md:col-span-2 space-y-4">
+                    {notes.map((note) => (
+                      <Card key={note.id} className="overflow-hidden">
+                        <CardHeader className="py-3 flex flex-row items-center justify-between px-4">
+                          <div>
+                            <CardTitle className="text-lg">{note.title}</CardTitle>
+                            <div className="flex flex-wrap items-center gap-2 mt-1">
+                              <Badge variant="outline" className={cn("font-normal", getNoteTypeStyle(note.type))}>
+                                {note.type}
+                              </Badge>
+                              <span className="text-xs text-muted-foreground">
+                                {formatDate(note.created_at)}
+                              </span>
+                            </div>
                           </div>
-                        </div>
-                        
-                        <div className="flex gap-2">
-                          <Button 
-                            variant="ghost" 
-                            size="sm" 
-                            className="h-8 w-8 p-0"
-                            onClick={() => setSelectedNoteId(selectedNoteId === note.id ? null : note.id)}
-                          >
-                            <Brain className="h-4 w-4" />
-                            <span className="sr-only">Analyze note</span>
-                          </Button>
                           
-                          {editNoteId !== note.id && (
+                          <div className="flex gap-2">
                             <Button 
                               variant="ghost" 
                               size="sm" 
                               className="h-8 w-8 p-0"
-                              onClick={() => handleEditNote(note)}
+                              onClick={() => setSelectedNoteId(selectedNoteId === note.id ? null : note.id)}
                             >
-                              <PenSquare className="h-4 w-4" />
-                              <span className="sr-only">Edit note</span>
+                              <Brain className="h-4 w-4" />
+                              <span className="sr-only">Analyze note</span>
                             </Button>
-                          )}
-                        </div>
-                      </CardHeader>
-                      <CardContent className="px-4 py-3">
-                        {editNoteId === note.id ? (
-                          <NoteEditingForm
-                            noteId={note.id}
-                            originalContent={note.content}
-                            onSave={async (content) => {
-                              setEditedNoteContent(content);
-                              await handleSaveNote();
-                            }}
-                            onCancel={() => setEditNoteId(null)}
-                          />
-                        ) : (
-                          selectedNoteId === note.id && extractedEntities.length > 0 ? (
-                            <ClinicalEntityHighlighter 
-                              content={note.content}
-                              entities={extractedEntities}
+                            
+                            {editNoteId !== note.id && (
+                              <Button 
+                                variant="ghost" 
+                                size="sm" 
+                                className="h-8 w-8 p-0"
+                                onClick={() => handleEditNote(note)}
+                              >
+                                <PenSquare className="h-4 w-4" />
+                                <span className="sr-only">Edit note</span>
+                              </Button>
+                            )}
+                          </div>
+                        </CardHeader>
+                        <CardContent className="px-4 py-3">
+                          {editNoteId === note.id ? (
+                            <NoteEditingForm
+                              noteId={note.id}
+                              originalContent={note.content}
+                              onSave={async (content) => {
+                                setEditedNoteContent(content);
+                                await handleSaveNote();
+                              }}
+                              onCancel={() => setEditNoteId(null)}
                             />
                           ) : (
-                            <div className="whitespace-pre-line">{note.content}</div>
-                          )
-                        )}
-                      </CardContent>
-                    </Card>
-                  ))}
+                            selectedNoteId === note.id && extractedEntities.length > 0 ? (
+                              <ClinicalEntityHighlighter 
+                                content={note.content}
+                                entities={extractedEntities}
+                              />
+                            ) : (
+                              <div className="whitespace-pre-line">{note.content}</div>
+                            )
+                          )}
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                  
+                  <div>
+                    {selectedNoteId && (
+                      <ClinicalEntityExtraction 
+                        noteId={selectedNoteId} 
+                        noteContent={notes.find(n => n.id === selectedNoteId)?.content}
+                        onEntitiesExtracted={(entities) => setExtractedEntities(entities)}
+                      />
+                    )}
+                  </div>
                 </div>
-                
-                <div>
-                  {selectedNoteId && (
-                    <ClinicalEntityExtraction 
-                      noteId={selectedNoteId} 
-                      noteContent={notes.find(n => n.id === selectedNoteId)?.content}
-                      onEntitiesExtracted={(entities) => setExtractedEntities(entities)}
+              ) : (
+                <Card>
+                  <CardContent className="py-8 flex justify-center items-center flex-col">
+                    <FileText className="h-12 w-12 text-muted-foreground mb-3" />
+                    <p className="text-muted-foreground text-center">
+                      No notes found for this patient.
+                    </p>
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      className="mt-4"
+                      onClick={() => setIsNoteDialogOpen(true)}
+                    >
+                      <Plus className="mr-1.5 h-4 w-4" />
+                      Generate a Note
+                    </Button>
+                  </CardContent>
+                </Card>
+              )}
+              
+              <Dialog open={isNoteDialogOpen} onOpenChange={setIsNoteDialogOpen}>
+                <DialogContent className="sm:max-w-[500px]">
+                  <DialogHeader>
+                    <DialogTitle>Generate Clinical Note</DialogTitle>
+                  </DialogHeader>
+                  {id && (
+                    <NoteGenerator 
+                      patientId={id} 
+                      onNoteGenerated={handleNoteGenerated}
                     />
                   )}
-                </div>
-              </div>
-            ) : (
+                </DialogContent>
+              </Dialog>
+            </TabsContent>
+            
+            <TabsContent value="medications" className="mt-0">
               <Card>
-                <CardContent className="py-8 flex justify-center items-center flex-col">
-                  <FileText className="h-12 w-12 text-muted-foreground mb-3" />
-                  <p className="text-muted-foreground text-center">
-                    No notes found for this patient.
-                  </p>
-                  <Button 
-                    variant="outline" 
-                    size="sm" 
-                    className="mt-4"
-                    onClick={() => setIsNoteDialogOpen(true)}
-                  >
-                    <Plus className="mr-1.5 h-4 w-4" />
-                    Generate a Note
-                  </Button>
+                <CardHeader>
+                  <CardTitle>Medications</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {medications.length > 0 ? (
+                    <div className="grid gap-4">
+                      {medications.map((med) => (
+                        <div key={med.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-3 border rounded-md">
+                          <div>
+                            <div className="font-medium">{med.name}</div>
+                            <div className="text-sm text-muted-foreground">{med.dosage} • {med.frequency}</div>
+                            <div className="text-xs text-muted-foreground mt-1">
+                              Since {formatDate(med.start_date)}
+                              {med.end_date && ` until ${formatDate(med.end_date)}`}
+                            </div>
+                          </div>
+                          <Badge 
+                            variant={med.active ? "default" : "secondary"} 
+                            className="mt-2 sm:mt-0"
+                          >
+                            {med.active ? "Active" : "Inactive"}
+                          </Badge>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="py-8 flex justify-center items-center flex-col">
+                      <Pill className="h-12 w-12 text-muted-foreground mb-3" />
+                      <p className="text-muted-foreground text-center">
+                        No medications found for this patient.
+                      </p>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
-            )}
+            </TabsContent>
             
-            <Dialog open={isNoteDialogOpen} onOpenChange={setIsNoteDialogOpen}>
-              <DialogContent className="sm:max-w-[500px]">
-                <DialogHeader>
-                  <DialogTitle>Generate Clinical Note</DialogTitle>
-                </DialogHeader>
-                {id && (
-                  <NoteGenerator 
-                    patientId={id} 
-                    onNoteGenerated={handleNoteGenerated}
-                  />
-                )}
-              </DialogContent>
-            </Dialog>
-          </TabsContent>
-          
-          <TabsContent value="medications" className="mt-0">
-            <Card>
-              <CardHeader>
-                <CardTitle>Medications</CardTitle>
-              </CardHeader>
-              <CardContent>
-                {medications.length > 0 ? (
-                  <div className="grid gap-4">
-                    {medications.map((med) => (
-                      <div key={med.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-3 border rounded-md">
-                        <div>
-                          <div className="font-medium">{med.name}</div>
-                          <div className="text-sm text-muted-foreground">{med.dosage} • {med.frequency}</div>
-                          <div className="text-xs text-muted-foreground mt-1">
-                            Since {formatDate(med.start_date)}
-                            {med.end_date && ` until ${formatDate(med.end_date)}`}
-                          </div>
-                        </div>
-                        <Badge 
-                          variant={med.active ? "default" : "secondary"} 
-                          className="mt-2 sm:mt-0"
-                        >
-                          {med.active ? "Active" : "Inactive"}
-                        </Badge>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="py-8 flex justify-center items-center flex-col">
-                    <Pill className="h-12 w-12 text-muted-foreground mb-3" />
-                    <p className="text-muted-foreground text-center">
-                      No medications found for this patient.
-                    </p>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </TabsContent>
-          
-          <TabsContent value="conditions" className="mt-0">
-            <Card>
-              <CardHeader>
-                <CardTitle>Conditions</CardTitle>
-              </CardHeader>
-              <CardContent>
-                {conditions.length > 0 ? (
-                  <div className="grid gap-4">
-                    {conditions.map((condition) => (
-                      <div key={condition.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-3 border rounded-md">
-                        <div>
-                          <div className="font-medium">{condition.name}</div>
-                          {condition.onset_date && (
-                            <div className="text-xs text-muted-foreground mt-1">
-                              Onset: {formatDate(condition.onset_date)}
-                            </div>
-                          )}
-                        </div>
-                        <Badge 
-                          variant={condition.status.toLowerCase() === "active" ? "default" : "secondary"}
-                          className="mt-2 sm:mt-0"
-                        >
-                          {condition.status}
-                        </Badge>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="py-8 flex justify-center items-center flex-col">
-                    <Stethoscope className="h-12 w-12 text-muted-foreground mb-3" />
-                    <p className="text-muted-foreground text-center">
-                      No conditions found for this patient.
-                    </p>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </TabsContent>
-          
-          <TabsContent value="labs" className="mt-0">
-            <Card>
-              <CardHeader>
-                <CardTitle>Laboratory Results</CardTitle>
-              </CardHeader>
-              <CardContent>
-                {labs.length > 0 ? (
-                  <div className="grid gap-4">
-                    {labs.map((lab) => (
-                      <div key={lab.id} className="p-3 border rounded-md">
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between">
-                          <div className="font-medium">{lab.test_name}</div>
-                          <div className="text-xs text-muted-foreground">
-                            {formatDate(lab.test_date)}
-                          </div>
-                        </div>
-                        <div className="mt-2">
-                          <div className="text-sm"><strong>Result:</strong> {lab.result}</div>
-                          {lab.reference_range && (
-                            <div className="text-xs text-muted-foreground">
-                              <strong>Reference Range:</strong> {lab.reference_range}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="py-8 flex justify-center items-center flex-col">
-                    <AlertCircle className="h-12 w-12 text-muted-foreground mb-3" />
-                    <p className="text-muted-foreground text-center">
-                      No lab results found for this patient.
-                    </p>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </TabsContent>
-          
-          <TabsContent value="imaging" className="mt-0">
-            <Card>
-              <CardHeader>
-                <CardTitle>Imaging Studies</CardTitle>
-              </CardHeader>
-              <CardContent>
-                {imaging.length > 0 ? (
-                  <div className="grid gap-4">
-                    {imaging.map((img) => (
-                      <div key={img.id} className="p-3 border rounded-md">
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between">
+            <TabsContent value="conditions" className="mt-0">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Conditions</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {conditions.length > 0 ? (
+                    <div className="grid gap-4">
+                      {conditions.map((condition) => (
+                        <div key={condition.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-3 border rounded-md">
                           <div>
-                            <div className="font-medium">{img.type}</div>
+                            <div className="font-medium">{condition.name}</div>
+                            {condition.onset_date && (
+                              <div className="text-xs text-muted-foreground mt-1">
+                                Onset: {formatDate(condition.onset_date)}
+                              </div>
+                            )}
+                          </div>
+                          <Badge 
+                            variant={condition.status.toLowerCase() === "active" ? "default" : "secondary"}
+                            className="mt-2 sm:mt-0"
+                          >
+                            {condition.status}
+                          </Badge>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="py-8 flex justify-center items-center flex-col">
+                      <Stethoscope className="h-12 w-12 text-muted-foreground mb-3" />
+                      <p className="text-muted-foreground text-center">
+                        No conditions found for this patient.
+                      </p>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </TabsContent>
+            
+            <TabsContent value="labs" className="mt-0">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Laboratory Results</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {labs.length > 0 ? (
+                    <div className="grid gap-4">
+                      {labs.map((lab) => (
+                        <div key={lab.id} className="p-3 border rounded-md">
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between">
+                            <div className="font-medium">{lab.test_name}</div>
                             <div className="text-xs text-muted-foreground">
-                              {formatDate(img.performed_date)}
+                              {formatDate(lab.test_date)}
                             </div>
                           </div>
-                          {img.image_url && (
-                            <Button variant="outline" size="sm" className="mt-2 sm:mt-0">
-                              View Image
-                            </Button>
-                          )}
+                          <div className="mt-2">
+                            <div className="text-sm"><strong>Result:</strong> {lab.result}</div>
+                            {lab.reference_range && (
+                              <div className="text-xs text-muted-foreground">
+                                <strong>Reference Range:</strong> {lab.reference_range}
+                              </div>
+                            )}
+                          </div>
                         </div>
-                        <div className="mt-2 text-sm">{img.description}</div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="py-8 flex justify-center items-center flex-col">
-                    <Image className="h-12 w-12 text-muted-foreground mb-3" />
-                    <p className="text-muted-foreground text-center">
-                      No imaging studies found for this patient.
-                    </p>
-                  </div>
-                )}
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="py-8 flex justify-center items-center flex-col">
+                      <AlertCircle className="h-12 w-12 text-muted-foreground mb-3" />
+                      <p className="text-muted-foreground text-center">
+                        No lab results found for this patient.
+                      </p>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </TabsContent>
+            
+            <TabsContent value="imaging" className="mt-0">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Imaging Studies</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {imaging.length > 0 ? (
+                    <div className="grid gap-4">
+                      {imaging.map((img) => (
+                        <div key={img.id} className="p-3 border rounded-md">
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between">
+                            <div>
+                              <div className="font-medium">{img.type}</div>
+                              <div className="text-xs text-muted-foreground">
+                                {formatDate(img.performed_date)}
+                              </div>
+                            </div>
+                            {img.image_url && (
+                              <Button variant="outline" size="sm" className="mt-2 sm:mt-0">
+                                View Image
+                              </Button>
+                            )}
+                          </div>
+                          <div className="mt-2 text-sm">{img.description}</div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="py-8 flex justify-center items-center flex-col">
+                      <Image className="h-12 w-12 text-muted-foreground mb-3" />
+                      <p className="text-muted-foreground text-center">
+                        No imaging studies found for this patient.
+                      </p>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </TabsContent>
+          </Tabs>
+        )}
+        
+        {viewMode === 'tabular' && (
+          <div className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Tabular Note Viewer</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {id && <TabularNoteViewer patientId={id} />}
               </CardContent>
             </Card>
-          </TabsContent>
-        </Tabs>
+          </div>
+        )}
+        
+        {viewMode === 'fhir' && (
+          <div className="space-y-6">
+            <div className="grid md:grid-cols-2 gap-6">
+              <FhirResourceViewer 
+                resourceId={id} 
+                resourceType="Patient" 
+              />
+              
+              <FhirResourceViewer 
+                resourceId={id} 
+                resourceType="Condition" 
+              />
+              
+              <FhirResourceViewer 
+                resourceId={id} 
+                resourceType="MedicationStatement" 
+              />
+              
+              <FhirResourceViewer 
+                resourceId={id} 
+                resourceType="DiagnosticReport" 
+              />
+            </div>
+          </div>
+        )}
+        
+        {viewMode === 'bigquery' && (
+          <div className="space-y-6">
+            <BigQueryIntegration />
+          </div>
+        )}
       </div>
     </Layout>
   );

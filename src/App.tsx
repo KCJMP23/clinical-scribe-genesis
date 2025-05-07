@@ -1,4 +1,3 @@
-
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import LandingPage from "@/pages/LandingPage";
@@ -14,6 +13,7 @@ import NotFound from "@/pages/NotFound";
 import NewPatient from "@/pages/NewPatient";
 import Generate from "@/pages/Generate";
 import NoteGeneration from "@/pages/NoteGeneration";
+import DatabaseSeed from "@/pages/DatabaseSeed";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { Toaster } from "@/components/ui/toaster";
 
@@ -53,12 +53,13 @@ function AppRoutes() {
       <Route path="/generate" element={<ProtectedRoute><Generate /></ProtectedRoute>} />
       <Route path="/note-generation" element={<ProtectedRoute><NoteGeneration /></ProtectedRoute>} />
       <Route path="/patients" element={<ProtectedRoute><Patients /></ProtectedRoute>} />
-      <Route path="/patients/:patientId" element={<ProtectedRoute><PatientDetail /></ProtectedRoute>} />
+      <Route path="/patients/:id" element={<ProtectedRoute><PatientDetail /></ProtectedRoute>} />
       <Route path="/history" element={<ProtectedRoute><History /></ProtectedRoute>} />
       <Route path="/job/:jobId" element={<ProtectedRoute><JobDetails /></ProtectedRoute>} />
       <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
       <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
       <Route path="/new-patient" element={<ProtectedRoute><NewPatient /></ProtectedRoute>} />
+      <Route path="/db-seed" element={<ProtectedRoute><DatabaseSeed /></ProtectedRoute>} />
       <Route path="*" element={<NotFound />} />
     </Routes>
   );
