@@ -89,6 +89,54 @@ export type Database = {
         }
         Relationships: []
       }
+      generation_templates: {
+        Row: {
+          agemax: string | null
+          agemin: string | null
+          created_at: string
+          custominstructions: string | null
+          description: string | null
+          gender: string | null
+          id: string
+          location: string | null
+          modules: string | null
+          name: string
+          patientcount: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          agemax?: string | null
+          agemin?: string | null
+          created_at?: string
+          custominstructions?: string | null
+          description?: string | null
+          gender?: string | null
+          id?: string
+          location?: string | null
+          modules?: string | null
+          name: string
+          patientcount?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          agemax?: string | null
+          agemin?: string | null
+          created_at?: string
+          custominstructions?: string | null
+          description?: string | null
+          gender?: string | null
+          id?: string
+          location?: string | null
+          modules?: string | null
+          name?: string
+          patientcount?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       imaging: {
         Row: {
           created_at: string | null

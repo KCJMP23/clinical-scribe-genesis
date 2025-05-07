@@ -1,23 +1,13 @@
 
 import { useState, useEffect } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Plus, Library } from "lucide-react";
 import { GenerationTemplate, TemplateConfig } from "./GenerationTemplate";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { SaveTemplateDialog } from "./templates/SaveTemplateDialog";
+import { TemplateList } from "./templates/TemplateList";
 
 interface TemplateLibraryProps {
   currentConfig: TemplateConfig;
@@ -53,7 +43,23 @@ export function TemplateLibrary({ currentConfig, onSelectTemplate }: TemplateLib
           .order("created_at", { ascending: false });
           
         if (error) throw error;
-        setTemplates(data);
+        
+        // Transform database format to component format
+        const formattedTemplates: TemplateConfig[] = data.map(item => ({
+          id: item.id,
+          name: item.name,
+          description: item.description,
+          patientCount: item.patientCount,
+          location: item.location,
+          gender: item.gender,
+          ageMin: item.ageMin,
+          ageMax: item.ageMax,
+          modules: item.modules,
+          customInstructions: item.customInstructions,
+          createdAt: item.created_at
+        }));
+        
+        setTemplates(formattedTemplates);
       } catch (error) {
         console.error("Error fetching templates:", error);
         toast({
@@ -83,8 +89,16 @@ export function TemplateLibrary({ currentConfig, onSelectTemplate }: TemplateLib
     
     try {
       const templateData = {
-        ...newTemplate,
-        user_id: user.id
+        user_id: user.id,
+        name: newTemplate.name,
+        description: newTemplate.description,
+        patientCount: newTemplate.patientCount,
+        location: newTemplate.location,
+        gender: newTemplate.gender,
+        ageMin: newTemplate.ageMin,
+        ageMax: newTemplate.ageMax,
+        modules: newTemplate.modules,
+        customInstructions: newTemplate.customInstructions
       };
       
       const { data, error } = await supabase
@@ -95,7 +109,21 @@ export function TemplateLibrary({ currentConfig, onSelectTemplate }: TemplateLib
         
       if (error) throw error;
       
-      setTemplates([data, ...templates]);
+      const formattedTemplate: TemplateConfig = {
+        id: data.id,
+        name: data.name,
+        description: data.description,
+        patientCount: data.patientCount,
+        location: data.location,
+        gender: data.gender,
+        ageMin: data.ageMin,
+        ageMax: data.ageMax,
+        modules: data.modules,
+        customInstructions: data.customInstructions,
+        createdAt: data.created_at
+      };
+      
+      setTemplates([formattedTemplate, ...templates]);
       setSaveDialogOpen(false);
       
       toast({
@@ -182,89 +210,22 @@ export function TemplateLibrary({ currentConfig, onSelectTemplate }: TemplateLib
         </Button>
       </div>
       
-      {isLoading ? (
-        <div className="flex justify-center py-8">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-r-transparent"></div>
-        </div>
-      ) : templates.length === 0 ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>No Templates Yet</CardTitle>
-            <CardDescription>
-              Save your current configuration as a template to reuse it later.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex justify-center py-8">
-            <Button onClick={openSaveDialog}>
-              <Plus className="mr-2 h-4 w-4" />
-              Create First Template
-            </Button>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {templates.map((template) => (
-            <GenerationTemplate
-              key={template.id}
-              template={template}
-              onUse={onSelectTemplate}
-              onDelete={handleDeleteTemplate}
-              onEdit={handleEditTemplate}
-            />
-          ))}
-        </div>
-      )}
+      <TemplateList
+        templates={templates}
+        isLoading={isLoading}
+        onUseTemplate={onSelectTemplate}
+        onDeleteTemplate={handleDeleteTemplate}
+        onEditTemplate={handleEditTemplate}
+        onCreateTemplate={openSaveDialog}
+      />
       
-      {/* Save Template Dialog */}
-      <Dialog open={saveDialogOpen} onOpenChange={setSaveDialogOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Save as Template</DialogTitle>
-            <DialogDescription>
-              Save your current generation configuration as a reusable template.
-            </DialogDescription>
-          </DialogHeader>
-          
-          <div className="grid gap-4 py-4">
-            <div className="grid gap-2">
-              <Label htmlFor="templateName">Template Name</Label>
-              <Input
-                id="templateName"
-                placeholder="E.g., Elderly Patients"
-                value={newTemplate.name}
-                onChange={(e) => setNewTemplate({...newTemplate, name: e.target.value})}
-              />
-            </div>
-            
-            <div className="grid gap-2">
-              <Label htmlFor="templateDescription">Description (optional)</Label>
-              <Textarea
-                id="templateDescription"
-                placeholder="Describe what this template is for..."
-                value={newTemplate.description}
-                onChange={(e) => setNewTemplate({...newTemplate, description: e.target.value})}
-                rows={3}
-              />
-            </div>
-            
-            <div className="bg-muted p-3 rounded-md">
-              <h4 className="text-sm font-medium mb-2">Configuration Summary</h4>
-              <ul className="text-sm space-y-1">
-                <li><span className="text-muted-foreground">Patients:</span> {newTemplate.patientCount}</li>
-                <li><span className="text-muted-foreground">Location:</span> {newTemplate.location || "Any"}</li>
-                <li><span className="text-muted-foreground">Gender:</span> {newTemplate.gender || "Any"}</li>
-                <li><span className="text-muted-foreground">Age Range:</span> {newTemplate.ageMin}-{newTemplate.ageMax}</li>
-                <li><span className="text-muted-foreground">Modules:</span> {newTemplate.modules || "All"}</li>
-              </ul>
-            </div>
-          </div>
-          
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setSaveDialogOpen(false)}>Cancel</Button>
-            <Button onClick={handleSaveTemplate}>Save Template</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <SaveTemplateDialog
+        open={saveDialogOpen}
+        onOpenChange={setSaveDialogOpen}
+        template={newTemplate}
+        onTemplateChange={setNewTemplate}
+        onSave={handleSaveTemplate}
+      />
     </div>
   );
 }
