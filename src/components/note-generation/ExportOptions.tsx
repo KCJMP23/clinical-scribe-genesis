@@ -5,10 +5,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { FileText, FileJson, Download, FileDown } from "lucide-react"; // Fixed icon imports
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { FileText, FileJson, Download, FileDown } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { FhirExport } from "./FhirExport";
 
 interface ExportOptionsProps {
   patientId?: string;
@@ -19,7 +21,9 @@ export function ExportOptions({ patientId, noteType }: ExportOptionsProps) {
   const [exportFormat, setExportFormat] = useState<string>("json");
   const [includePatientInfo, setIncludePatientInfo] = useState(true);
   const [isExporting, setIsExporting] = useState(false);
+  const [activeTab, setActiveTab] = useState<string>("standard");
   const { toast } = useToast();
+  const isMobile = useIsMobile();
 
   const handleExport = async () => {
     try {
@@ -172,7 +176,7 @@ export function ExportOptions({ patientId, noteType }: ExportOptionsProps) {
   const getFormatIcon = () => {
     switch (exportFormat) {
       case 'json': return <FileJson className="h-4 w-4 mr-2" />;
-      case 'csv': return <FileDown className="h-4 w-4 mr-2" />; // Using FileDown instead of FileCsv
+      case 'csv': return <FileDown className="h-4 w-4 mr-2" />; 
       case 'text': return <FileText className="h-4 w-4 mr-2" />;
       default: return <FileJson className="h-4 w-4 mr-2" />;
     }
@@ -187,66 +191,83 @@ export function ExportOptions({ patientId, noteType }: ExportOptionsProps) {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="space-y-4">
-          <div className="space-y-2">
-            <label className="block text-sm font-medium">Format</label>
-            <div className="flex flex-wrap gap-2">
-              <Badge 
-                variant={exportFormat === "json" ? "default" : "outline"}
-                className="cursor-pointer"
-                onClick={() => setExportFormat("json")}
-              >
-                <FileJson className="h-3 w-3 mr-1" /> JSON
-              </Badge>
-              <Badge 
-                variant={exportFormat === "csv" ? "default" : "outline"}
-                className="cursor-pointer"
-                onClick={() => setExportFormat("csv")}
-              >
-                <FileDown className="h-3 w-3 mr-1" /> CSV
-              </Badge>
-              <Badge 
-                variant={exportFormat === "text" ? "default" : "outline"}
-                className="cursor-pointer"
-                onClick={() => setExportFormat("text")}
-              >
-                <FileText className="h-3 w-3 mr-1" /> Text
-              </Badge>
+        <Tabs value={activeTab} onValueChange={setActiveTab}>
+          <TabsList className={`mb-4 ${isMobile ? 'w-full grid grid-cols-2' : ''}`}>
+            <TabsTrigger value="standard" className={isMobile ? "flex-1" : ""}>
+              Standard Export
+            </TabsTrigger>
+            <TabsTrigger value="fhir" className={isMobile ? "flex-1" : ""}>
+              FHIR Export
+            </TabsTrigger>
+          </TabsList>
+          
+          <TabsContent value="standard">
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <label className="block text-sm font-medium">Format</label>
+                <div className="flex flex-wrap gap-2">
+                  <Badge 
+                    variant={exportFormat === "json" ? "default" : "outline"}
+                    className="cursor-pointer"
+                    onClick={() => setExportFormat("json")}
+                  >
+                    <FileJson className="h-3 w-3 mr-1" /> JSON
+                  </Badge>
+                  <Badge 
+                    variant={exportFormat === "csv" ? "default" : "outline"}
+                    className="cursor-pointer"
+                    onClick={() => setExportFormat("csv")}
+                  >
+                    <FileDown className="h-3 w-3 mr-1" /> CSV
+                  </Badge>
+                  <Badge 
+                    variant={exportFormat === "text" ? "default" : "outline"}
+                    className="cursor-pointer"
+                    onClick={() => setExportFormat("text")}
+                  >
+                    <FileText className="h-3 w-3 mr-1" /> Text
+                  </Badge>
+                </div>
+              </div>
+              
+              <div className="flex items-center space-x-2">
+                <Checkbox 
+                  id="includePatientInfo" 
+                  checked={includePatientInfo} 
+                  onCheckedChange={(checked) => setIncludePatientInfo(checked as boolean)}
+                />
+                <label 
+                  htmlFor="includePatientInfo" 
+                  className="text-sm font-medium leading-none cursor-pointer"
+                >
+                  Include patient information
+                </label>
+              </div>
+              
+              <div className="pt-2">
+                <Button 
+                  onClick={handleExport}
+                  disabled={isExporting}
+                  className="w-full"
+                >
+                  {isExporting ? (
+                    <>
+                      <span className="animate-spin mr-2">⏳</span> Exporting...
+                    </>
+                  ) : (
+                    <>
+                      {getFormatIcon()} Export Notes
+                    </>
+                  )}
+                </Button>
+              </div>
             </div>
-          </div>
+          </TabsContent>
           
-          <div className="flex items-center space-x-2">
-            <Checkbox 
-              id="includePatientInfo" 
-              checked={includePatientInfo} 
-              onCheckedChange={(checked) => setIncludePatientInfo(checked as boolean)}
-            />
-            <label 
-              htmlFor="includePatientInfo" 
-              className="text-sm font-medium leading-none cursor-pointer"
-            >
-              Include patient information
-            </label>
-          </div>
-          
-          <div className="pt-2">
-            <Button 
-              onClick={handleExport}
-              disabled={isExporting}
-              className="w-full"
-            >
-              {isExporting ? (
-                <>
-                  <span className="animate-spin mr-2">⏳</span> Exporting...
-                </>
-              ) : (
-                <>
-                  {getFormatIcon()} Export Notes
-                </>
-              )}
-            </Button>
-          </div>
-        </div>
+          <TabsContent value="fhir">
+            <FhirExport patientId={patientId} noteType={noteType} />
+          </TabsContent>
+        </Tabs>
       </CardContent>
     </Card>
   );

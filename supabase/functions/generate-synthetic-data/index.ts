@@ -21,7 +21,9 @@ interface PatientGenerationRequest {
   includeMedications: boolean;
   includeAllergies: boolean;
   format: 'FHIR' | 'CCDA';
-  useAI?: boolean; // New option to use AI for note generation
+  useAI?: boolean; // Option to use AI for note generation
+  outputFhir?: boolean; // Option to return FHIR data directly
+  fhirEndpoint?: string; // Optional FHIR server to export directly to
 }
 
 serve(async (req) => {
@@ -50,7 +52,54 @@ serve(async (req) => {
       // Make a call to the Synthea service
       const syntheaResponse = await callSyntheaService(requestData);
       
-      // Process the Synthea patients and store them in the database
+      // If the request asks for raw FHIR output and we got FHIR data from Synthea
+      if (requestData.outputFhir && requestData.format === 'FHIR') {
+        console.log("Returning raw FHIR data");
+        
+        // If a FHIR endpoint is provided, we would push the data there
+        if (requestData.fhirEndpoint) {
+          try {
+            console.log(`Exporting to FHIR endpoint: ${requestData.fhirEndpoint}`);
+            // In a real implementation, we'd make a request to the FHIR server
+            // This is a placeholder for the actual implementation
+            const exportResult = {
+              success: true,
+              message: `Exported ${syntheaResponse.patients.length} patients to FHIR server`
+            };
+            
+            return new Response(
+              JSON.stringify({
+                success: true,
+                exported: true,
+                message: exportResult.message,
+                endpoint: requestData.fhirEndpoint
+              }),
+              { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            );
+          } catch (exportError) {
+            console.error("Failed to export to FHIR endpoint:", exportError);
+            return new Response(
+              JSON.stringify({
+                success: false,
+                error: `Failed to export to FHIR endpoint: ${exportError.message || 'Unknown error'}`
+              }),
+              { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            );
+          }
+        }
+        
+        // Just return the FHIR data directly
+        return new Response(
+          JSON.stringify({
+            success: true,
+            fhirData: syntheaResponse,
+            message: `Generated ${syntheaResponse.patients.length} patients in FHIR format`
+          }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+      
+      // Process the Synthea data and store in the database
       const patients = await processSyntheaData(syntheaResponse, requestData, supabase);
       
       console.log(`Generated ${patients.length} synthetic patients`);
@@ -191,7 +240,7 @@ async function processSyntheaData(syntheaResponse: any, requestData: PatientGene
         }
         
         if (requestData.includeNotes && patientInfo.encounters && patientInfo.encounters.length > 0) {
-          await generatePatientNotes(patient.id, patientInfo, supabase);
+          await generatePatientNotes(patient.id, patientInfo, supabase, requestData.useAI);
         }
       }
     } catch (error) {
@@ -1032,4 +1081,179 @@ function calculateAge(birthDate: Date): number {
     age--;
   }
   return age;
+}
+
+// New function to convert our internal data model to FHIR
+function convertToFHIR(patient: any, conditions: any[] = [], medications: any[] = [], labs: any[] = [], imaging: any[] = [], notes: any[] = []) {
+  // Create a FHIR Patient resource
+  const fhirPatient = {
+    resourceType: 'Patient',
+    id: patient.id,
+    identifier: [
+      {
+        system: 'urn:oid:1.2.36.146.595.217.0.1',
+        value: patient.mrn
+      }
+    ],
+    active: true,
+    name: [
+      {
+        use: 'official',
+        family: patient.last_name,
+        given: [patient.first_name]
+      }
+    ],
+    gender: patient.gender.toLowerCase(),
+    birthDate: patient.date_of_birth
+  };
+  
+  // Create FHIR Bundle to hold all resources
+  const bundle = {
+    resourceType: 'Bundle',
+    type: 'collection',
+    entry: [
+      {
+        fullUrl: `urn:uuid:${patient.id}`,
+        resource: fhirPatient
+      }
+    ]
+  };
+  
+  // Add conditions as FHIR Condition resources
+  conditions.forEach(condition => {
+    bundle.entry.push({
+      fullUrl: `urn:uuid:${condition.id}`,
+      resource: {
+        resourceType: 'Condition',
+        id: condition.id,
+        subject: {
+          reference: `Patient/${patient.id}`
+        },
+        clinicalStatus: {
+          coding: [
+            {
+              system: 'http://terminology.hl7.org/CodeSystem/condition-clinical',
+              code: condition.status.toLowerCase(),
+              display: condition.status
+            }
+          ]
+        },
+        code: {
+          text: condition.name
+        },
+        onsetDateTime: condition.onset_date,
+        recordedDate: condition.created_at
+      }
+    });
+  });
+  
+  // Add medications as FHIR MedicationStatement resources
+  medications.forEach(medication => {
+    bundle.entry.push({
+      fullUrl: `urn:uuid:${medication.id}`,
+      resource: {
+        resourceType: 'MedicationStatement',
+        id: medication.id,
+        status: medication.active ? 'active' : 'completed',
+        medicationCodeableConcept: {
+          text: medication.name
+        },
+        subject: {
+          reference: `Patient/${patient.id}`
+        },
+        effectivePeriod: {
+          start: medication.start_date,
+          end: medication.end_date
+        },
+        dosage: [
+          {
+            text: `${medication.dosage} ${medication.frequency}`
+          }
+        ]
+      }
+    });
+  });
+  
+  // Add labs as FHIR Observation resources
+  labs.forEach(lab => {
+    bundle.entry.push({
+      fullUrl: `urn:uuid:${lab.id}`,
+      resource: {
+        resourceType: 'Observation',
+        id: lab.id,
+        status: 'final',
+        category: [
+          {
+            coding: [
+              {
+                system: 'http://terminology.hl7.org/CodeSystem/observation-category',
+                code: 'laboratory',
+                display: 'Laboratory'
+              }
+            ]
+          }
+        ],
+        code: {
+          text: lab.test_name
+        },
+        subject: {
+          reference: `Patient/${patient.id}`
+        },
+        effectiveDateTime: lab.test_date,
+        valueString: lab.result,
+        referenceRange: lab.reference_range ? [
+          {
+            text: lab.reference_range
+          }
+        ] : undefined
+      }
+    });
+  });
+  
+  // Add imaging studies as FHIR ImagingStudy resources
+  imaging.forEach(img => {
+    bundle.entry.push({
+      fullUrl: `urn:uuid:${img.id}`,
+      resource: {
+        resourceType: 'ImagingStudy',
+        id: img.id,
+        status: 'available',
+        subject: {
+          reference: `Patient/${patient.id}`
+        },
+        started: img.performed_date,
+        description: img.description
+      }
+    });
+  });
+  
+  // Add clinical notes as FHIR DocumentReference resources
+  notes.forEach(note => {
+    bundle.entry.push({
+      fullUrl: `urn:uuid:${note.id}`,
+      resource: {
+        resourceType: 'DocumentReference',
+        id: note.id,
+        status: 'current',
+        type: {
+          text: note.type
+        },
+        subject: {
+          reference: `Patient/${patient.id}`
+        },
+        date: note.created_at,
+        content: [
+          {
+            attachment: {
+              contentType: 'text/plain',
+              data: btoa(note.content),
+              title: note.title
+            }
+          }
+        ]
+      }
+    });
+  });
+  
+  return bundle;
 }

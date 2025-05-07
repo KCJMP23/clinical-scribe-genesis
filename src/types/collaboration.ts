@@ -70,3 +70,27 @@ export interface SharedJobTable {
   shared_at: string;
   permissions: 'view' | 'edit';
 }
+
+// FHIR related types
+export interface FhirExportConfig {
+  serverUrl: string;
+  authType: 'none' | 'basic' | 'token' | 'oauth2';
+  credentials?: {
+    username?: string;
+    password?: string;
+    token?: string;
+    clientId?: string;
+    clientSecret?: string;
+  };
+  resources: string[];
+}
+
+export interface FhirResourceMapping {
+  sourceType: string;
+  targetResource: string;
+  properties: {
+    source: string;
+    target: string;
+    transform?: string;
+  }[];
+}
