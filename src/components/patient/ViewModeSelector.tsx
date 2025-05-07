@@ -1,10 +1,10 @@
 
 import { Button } from "@/components/ui/button";
-import { FileText, ClipboardList, FileJson, Database } from "lucide-react";
+import { FileText, ClipboardList, FileJson, Database, Layout } from "lucide-react";
 
 interface ViewModeSelectorProps {
-  viewMode: 'traditional' | 'tabular' | 'fhir' | 'bigquery';
-  setViewMode: (mode: 'traditional' | 'tabular' | 'fhir' | 'bigquery') => void;
+  viewMode: 'traditional' | 'tabular' | 'fhir' | 'bigquery' | 'template';
+  setViewMode: (mode: 'traditional' | 'tabular' | 'fhir' | 'bigquery' | 'template') => void;
 }
 
 export function ViewModeSelector({ viewMode, setViewMode }: ViewModeSelectorProps) {
@@ -26,6 +26,14 @@ export function ViewModeSelector({ viewMode, setViewMode }: ViewModeSelectorProp
         >
           <ClipboardList className="mr-2 h-4 w-4" />
           Tabular View
+        </Button>
+        <Button 
+          variant={viewMode === 'template' ? 'default' : 'outline'}
+          onClick={() => setViewMode('template')}
+          className="flex-1"
+        >
+          <Layout className="mr-2 h-4 w-4" />
+          Template View
         </Button>
         <Button 
           variant={viewMode === 'fhir' ? 'default' : 'outline'}

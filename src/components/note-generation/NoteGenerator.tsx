@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,6 +10,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { TemplateSelector } from "./TemplateSelector";
+import { NoteTemplate } from "@/services/NoteTemplateService";
 
 interface NoteGeneratorProps {
   patientId: string;
@@ -38,6 +39,7 @@ export function NoteGenerator({ patientId, onNoteGenerated, onNoteTypeChange }: 
   const [useAdvancedOptions, setUseAdvancedOptions] = useState(false);
   const [customInstructions, setCustomInstructions] = useState("");
   const [activeTab, setActiveTab] = useState("basic");
+  const [selectedTemplate, setSelectedTemplate] = useState<NoteTemplate | null>(null);
   const { toast } = useToast();
   const { user } = useAuth();
 
@@ -85,6 +87,14 @@ export function NoteGenerator({ patientId, onNoteGenerated, onNoteTypeChange }: 
     }
   };
 
+  const handleSelectTemplate = (template: NoteTemplate) => {
+    setSelectedTemplate(template);
+    toast({
+      title: "Template selected",
+      description: `Using ${template.name} template`,
+    });
+  };
+
   const generateNote = async () => {
     if (!selectedNoteType) {
       toast({
@@ -119,6 +129,14 @@ export function NoteGenerator({ patientId, onNoteGenerated, onNoteTypeChange }: 
         noteType: selectedNoteType,
         detailLevel
       };
+      
+      // Add template information if selected
+      if (selectedTemplate) {
+        requestPayload.template = {
+          id: selectedTemplate.id,
+          name: selectedTemplate.name
+        };
+      }
       
       // Add advanced options if enabled
       if (useAdvancedOptions && customInstructions.trim()) {
@@ -170,6 +188,7 @@ export function NoteGenerator({ patientId, onNoteGenerated, onNoteTypeChange }: 
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList className="mb-4">
             <TabsTrigger value="basic">Basic</TabsTrigger>
+            <TabsTrigger value="templates">Templates</TabsTrigger>
             <TabsTrigger value="advanced">Advanced</TabsTrigger>
           </TabsList>
           
@@ -212,6 +231,35 @@ export function NoteGenerator({ patientId, onNoteGenerated, onNoteTypeChange }: 
                   </>
                 ) : (
                   'Generate Note'
+                )}
+              </Button>
+            </div>
+          </TabsContent>
+          
+          <TabsContent value="templates">
+            <div className="space-y-4">
+              <TemplateSelector onSelectTemplate={handleSelectTemplate} />
+              
+              {selectedTemplate && (
+                <div className="p-3 border rounded-lg bg-muted/20">
+                  <div className="text-sm font-medium">Selected template:</div>
+                  <div className="text-sm">{selectedTemplate.name}</div>
+                  <div className="text-xs text-muted-foreground">{selectedTemplate.description}</div>
+                </div>
+              )}
+              
+              <Button 
+                onClick={generateNote} 
+                disabled={isGenerating || !selectedNoteType}
+                className="w-full"
+              >
+                {isGenerating ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Generating with Template...
+                  </>
+                ) : (
+                  `Generate ${selectedNoteType} Using Template`
                 )}
               </Button>
             </div>

@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Layout } from "@/components/layout/Layout";
@@ -80,7 +79,7 @@ const PatientDetail = () => {
   const [loading, setLoading] = useState(true);
   const [isNoteDialogOpen, setIsNoteDialogOpen] = useState(false);
   const [isApplyingAI, setIsApplyingAI] = useState(false);
-  const [viewMode, setViewMode] = useState<'traditional' | 'tabular' | 'fhir' | 'bigquery'>('traditional');
+  const [viewMode, setViewMode] = useState<'traditional' | 'tabular' | 'fhir' | 'bigquery' | 'template'>('traditional');
   
   const { toast } = useToast();
   const { user } = useAuth();
