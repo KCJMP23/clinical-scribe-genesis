@@ -23,7 +23,8 @@ import { z } from 'zod';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
-import { FhirServerConfig, fhirService } from '@/services/FhirService';
+import { fhirService } from '@/services/FhirService';
+import type { FhirServerConfig as FhirServerConfigType } from '@/services/FhirService';
 
 const serverConfigSchema = z.object({
   name: z.string().min(1, { message: 'Server name is required' }),
@@ -41,8 +42,8 @@ type ServerConfigFormValues = z.infer<typeof serverConfigSchema>;
 
 interface FhirServerConfigProps {
   onConnect?: (connected: boolean) => void;
-  savedServers?: FhirServerConfig[];
-  onSaveServer?: (config: FhirServerConfig) => void;
+  savedServers?: FhirServerConfigType[];
+  onSaveServer?: (config: FhirServerConfigType) => void;
 }
 
 export function FhirServerConfig({ 
@@ -102,7 +103,11 @@ export function FhirServerConfig({
   const onSubmit = async (values: ServerConfigFormValues) => {
     setIsConnecting(true);
     try {
-      const connected = fhirService.connectToServer(values);
+      const config: FhirServerConfigType = {
+        ...values,
+        name: values.name // Ensure name is not undefined
+      };
+      const connected = fhirService.connectToServer(config);
       setIsConnected(connected);
       
       if (connected) {
@@ -111,7 +116,7 @@ export function FhirServerConfig({
         // Save server configuration if callback provided
         if (onSaveServer) {
           onSaveServer({
-            ...values,
+            ...config,
             id: crypto.randomUUID()
           });
         }

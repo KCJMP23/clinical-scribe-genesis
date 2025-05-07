@@ -9,11 +9,14 @@ import {
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { FhirService, FhirExportOptions } from '@/services/FhirService';
+import { FhirService } from '@/services/FhirService';
 import { FhirMapper } from '@/utils/fhir/FhirMapper';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { Loader2, Send, Download, CheckCircle, AlertTriangle } from 'lucide-react';
+
+// Import the type with type-only import to avoid conflicts
+import type { FhirExportOptions as FhirExportOptionsType } from '@/services/FhirService';
 
 interface FhirExportOptionsProps {
   patientId?: string;
@@ -26,7 +29,7 @@ export function FhirExportOptions({
   fhirService,
   onExportComplete
 }: FhirExportOptionsProps) {
-  const [options, setOptions] = useState<FhirExportOptions>({
+  const [options, setOptions] = useState<FhirExportOptionsType>({
     includeConditions: true,
     includeMedications: true,
     includeLabs: true,
@@ -42,7 +45,7 @@ export function FhirExportOptions({
   
   const { toast } = useToast();
   
-  const handleOptionChange = (option: keyof FhirExportOptions, value: any) => {
+  const handleOptionChange = (option: keyof FhirExportOptionsType, value: any) => {
     setOptions(prev => ({ ...prev, [option]: value }));
   };
   
@@ -105,7 +108,12 @@ export function FhirExportOptions({
     setIsDownloading(true);
     try {
       const bundle = await generatePatientBundle();
-      const patientName = bundle.entry?.[0]?.resource?.name?.[0]?.family || 'patient';
+      // Safe extraction of patient name or use a default
+      const patientResource = bundle.entry?.find(entry => 
+        entry.resource?.resourceType === 'Patient'
+      )?.resource;
+      
+      const patientName = patientResource?.id || 'patient';
       
       fhirService.downloadBundle(bundle, options.format, `fhir-export-${patientName}`);
     } catch (error: any) {

@@ -103,7 +103,7 @@ export class FhirService {
 
       const responseData = await response.json();
 
-      // Simulate resource IDs from response
+      // Extract resource IDs from response
       const resourceIds = responseData.entry?.map((entry: any) => entry?.response?.location || '') || [];
       
       return { 

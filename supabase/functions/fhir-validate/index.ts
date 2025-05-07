@@ -1,192 +1,146 @@
 
-import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.1.0";
-
-const supabaseUrl = Deno.env.get('SUPABASE_URL') || '';
-const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
 
 const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
-
-interface ValidationRequest {
-  resource: any;
-  profile?: string;
-}
 
 serve(async (req) => {
   // Handle CORS preflight requests
-  if (req.method === 'OPTIONS') {
+  if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    console.log("Edge function called: fhir-validate");
-    const { resource, profile } = await req.json() as ValidationRequest;
+    const { resource, resourceType } = await req.json();
     
-    if (!resource || !resource.resourceType) {
-      return new Response(
-        JSON.stringify({ error: 'Invalid FHIR resource provided' }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
+    if (!resource || !resourceType) {
+      throw new Error("Missing required parameters: resource and resourceType");
     }
 
-    console.log(`Validating ${resource.resourceType} resource`);
-    
-    // For simple validation, we'll check the required fields based on resourceType
-    const validationResult = validateFhirResource(resource);
-    
-    if (!validationResult.valid) {
-      return new Response(
-        JSON.stringify({ 
-          valid: false, 
-          issues: validationResult.issues 
-        }),
-        { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
-    }
-    
-    // If a profile is specified, we would validate against it
-    // This would typically call a FHIR validator service
-    if (profile) {
-      console.log(`Validating against profile: ${profile}`);
-      // Here we would call an external FHIR validator
-      // For now, we'll just return success
-    }
+    // Here we would typically validate the FHIR resource against the appropriate schema
+    // For this example, we'll perform some basic validation
+    const validationResults = validateFhirResource(resource, resourceType);
     
     return new Response(
       JSON.stringify({
-        valid: true,
-        message: `${resource.resourceType} resource is valid`
+        valid: validationResults.valid,
+        issues: validationResults.issues
       }),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 200,
+      }
     );
-      
   } catch (error) {
-    console.error('Error in fhir-validate function:', error);
+    console.error("Error validating FHIR resource:", error);
+    
     return new Response(
-      JSON.stringify({ error: error.message || 'An unknown error occurred' }),
-      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      JSON.stringify({
+        error: error.message || "An unexpected error occurred",
+        valid: false
+      }),
+      {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 400,
+      }
     );
   }
 });
 
-/**
- * Basic FHIR resource validation
- */
-function validateFhirResource(resource: any): { valid: boolean; issues?: any[] } {
-  const issues: any[] = [];
+function validateFhirResource(resource: any, resourceType: string) {
+  const issues = [];
+  let valid = true;
   
-  // All resources must have a resourceType
-  if (!resource.resourceType) {
+  // Check that the resourceType in the resource matches the expected resourceType
+  if (resource.resourceType !== resourceType) {
     issues.push({
-      severity: 'error',
-      code: 'structure',
-      details: { text: 'Missing resourceType' }
+      severity: "error",
+      code: "invalid",
+      details: {
+        text: `Resource type mismatch: expected ${resourceType}, got ${resource.resourceType}`
+      },
+      location: ["resourceType"]
     });
-    return { valid: false, issues };
+    valid = false;
   }
   
-  // Check required fields based on resourceType
-  switch (resource.resourceType) {
-    case 'Patient':
-      // Patient should have identifier or name
-      if (!resource.identifier?.length && !resource.name?.length) {
+  // Basic validation for common FHIR resources
+  switch (resourceType) {
+    case "Patient":
+      if (!resource.name || resource.name.length === 0) {
         issues.push({
-          severity: 'error',
-          code: 'required',
-          details: { text: 'Patient must have at least one identifier or name' }
+          severity: "error",
+          code: "required",
+          details: {
+            text: "Patient resource must have at least one name"
+          },
+          location: ["name"]
         });
+        valid = false;
       }
       break;
       
-    case 'Observation':
-      // Observation must have a status, code, and subject
+    case "Observation":
+      if (!resource.code) {
+        issues.push({
+          severity: "error",
+          code: "required",
+          details: {
+            text: "Observation resource must have a code"
+          },
+          location: ["code"]
+        });
+        valid = false;
+      }
+      
       if (!resource.status) {
         issues.push({
-          severity: 'error',
-          code: 'required',
-          details: { text: 'Observation must have a status' }
+          severity: "error",
+          code: "required",
+          details: {
+            text: "Observation resource must have a status"
+          },
+          location: ["status"]
         });
-      }
-      if (!resource.code) {
-        issues.push({
-          severity: 'error',
-          code: 'required',
-          details: { text: 'Observation must have a code' }
-        });
-      }
-      if (!resource.subject) {
-        issues.push({
-          severity: 'warning',
-          code: 'required',
-          details: { text: 'Observation should have a subject' }
-        });
+        valid = false;
       }
       break;
       
-    case 'Condition':
-      // Condition should have a subject
-      if (!resource.subject) {
-        issues.push({
-          severity: 'warning',
-          code: 'required',
-          details: { text: 'Condition should have a subject' }
-        });
-      }
-      // Condition should have a code
-      if (!resource.code) {
-        issues.push({
-          severity: 'warning',
-          code: 'required',
-          details: { text: 'Condition should have a code' }
-        });
-      }
-      break;
-      
-    case 'MedicationStatement':
-      // MedicationStatement should have a subject
-      if (!resource.subject) {
-        issues.push({
-          severity: 'warning',
-          code: 'required',
-          details: { text: 'MedicationStatement should have a subject' }
-        });
-      }
-      // MedicationStatement should have either medicationCodeableConcept or medicationReference
+    case "MedicationStatement":
       if (!resource.medicationCodeableConcept && !resource.medicationReference) {
         issues.push({
-          severity: 'error',
-          code: 'required',
-          details: { text: 'MedicationStatement must have either medicationCodeableConcept or medicationReference' }
+          severity: "error",
+          code: "required",
+          details: {
+            text: "MedicationStatement resource must have either medicationCodeableConcept or medicationReference"
+          },
+          location: ["medication"]
         });
+        valid = false;
       }
       break;
       
-    case 'Bundle':
-      // Bundle must have a type
-      if (!resource.type) {
+    case "Condition":
+      if (!resource.code) {
         issues.push({
-          severity: 'error',
-          code: 'required',
-          details: { text: 'Bundle must have a type' }
+          severity: "error",
+          code: "required",
+          details: {
+            text: "Condition resource must have a code"
+          },
+          location: ["code"]
         });
-      }
-      // Bundle should have entries
-      if (!resource.entry || !Array.isArray(resource.entry) || resource.entry.length === 0) {
-        issues.push({
-          severity: 'warning',
-          code: 'structure',
-          details: { text: 'Bundle should have at least one entry' }
-        });
+        valid = false;
       }
       break;
+      
+    // Add other resource types as needed
   }
   
-  return { 
-    valid: !issues.some(issue => issue.severity === 'error'),
-    issues: issues.length > 0 ? issues : undefined
+  return {
+    valid,
+    issues
   };
 }
