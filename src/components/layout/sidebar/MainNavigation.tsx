@@ -1,6 +1,6 @@
 
 import { cn } from "@/lib/utils";
-import { LayoutDashboard, FilePlus, Users, Clock, Settings, FileText, Database } from "lucide-react";
+import { LayoutDashboard, FilePlus, Users, Clock, Settings, FileText, Database, Shield } from "lucide-react";
 import { NavLink } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -34,6 +34,18 @@ export function MainNavigation({ className, ...props }: MainNavigationProps) {
       >
         <Users className="h-4 w-4" />
         <span>Patients</span>
+      </NavLink>
+      <NavLink
+        to="/healthcare-api"
+        className={({ isActive }) =>
+          cn(
+            "flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-all hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-slate-50",
+            isActive ? "bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-50" : "text-slate-600 dark:text-slate-400"
+          )
+        }
+      >
+        <Shield className="h-4 w-4" />
+        <span>Healthcare API</span>
       </NavLink>
       <NavLink
         to="/generate"

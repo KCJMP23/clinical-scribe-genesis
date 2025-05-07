@@ -1,3 +1,4 @@
+
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import LandingPage from "@/pages/LandingPage";
@@ -14,6 +15,7 @@ import NewPatient from "@/pages/NewPatient";
 import Generate from "@/pages/Generate";
 import NoteGeneration from "@/pages/NoteGeneration";
 import DatabaseSeed from "@/pages/DatabaseSeed";
+import HealthcareAPI from "@/pages/HealthcareAPI";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { Toaster } from "@/components/ui/toaster";
 
@@ -60,6 +62,7 @@ function AppRoutes() {
       <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
       <Route path="/new-patient" element={<ProtectedRoute><NewPatient /></ProtectedRoute>} />
       <Route path="/db-seed" element={<ProtectedRoute><DatabaseSeed /></ProtectedRoute>} />
+      <Route path="/healthcare-api" element={<ProtectedRoute><HealthcareAPI /></ProtectedRoute>} />
       <Route path="*" element={<NotFound />} />
     </Routes>
   );

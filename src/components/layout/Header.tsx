@@ -10,10 +10,17 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import { Search, UserCircle } from "lucide-react";
+import { Search, UserCircle, Terminal } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { CliDialog } from "./CliDialog";
+import { 
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 export function Header() {
   const isMobile = useIsMobile();
@@ -102,6 +109,21 @@ export function Header() {
               </CommandGroup>
             </CommandList>
           </CommandDialog>
+        </div>
+        
+        <div className="ml-auto">
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <div>
+                  <CliDialog />
+                </div>
+              </TooltipTrigger>
+              <TooltipContent side="bottom">
+                <p>Healthcare API CLI</p>
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
         </div>
       </div>
     </header>
