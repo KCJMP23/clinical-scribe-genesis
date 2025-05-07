@@ -3,27 +3,16 @@ import React, { useState, useEffect } from 'react';
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
 } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { Share2, Trash2, UserPlus } from "lucide-react";
 import { ShareDialogProps, SharedJobUser } from '@/types/shared_jobs';
+import { ShareUserForm } from './ShareUserForm';
+import { SharedUsersList } from './SharedUsersList';
+import { ShareDialogHeader } from './ShareDialogHeader';
+import { ShareDialogFooter } from './ShareDialogFooter';
 
 export function ShareJobDialog({ jobId, isOpen, onClose, currentUser }: ShareDialogProps) {
-  const [email, setEmail] = useState<string>("");
-  const [permission, setPermission] = useState<string>("view");
   const [sharedWith, setSharedWith] = useState<SharedJobUser[]>([]);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [jobTitle, setJobTitle] = useState<string>("");
@@ -55,7 +44,7 @@ export function ShareJobDialog({ jobId, isOpen, onClose, currentUser }: ShareDia
     }
   };
 
-  const handleShare = async () => {
+  const handleShare = async (email: string, permission: string) => {
     if (!email || !permission || !jobId || !currentUser) {
       toast({
         title: "Missing information",
@@ -84,15 +73,14 @@ export function ShareJobDialog({ jobId, isOpen, onClose, currentUser }: ShareDia
         description: `The job would be shared with ${email} with ${permission} permissions`,
       });
 
-      setEmail("");
-
+      // Reset form
+      setIsSubmitting(false);
     } catch (error: any) {
       toast({
         title: "Failed to share",
         description: error.message || "An unexpected error occurred",
         variant: "destructive"
       });
-    } finally {
       setIsSubmitting(false);
     }
   };
@@ -117,78 +105,24 @@ export function ShareJobDialog({ jobId, isOpen, onClose, currentUser }: ShareDia
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Share2 className="h-5 w-5" />
-            Share Job
-          </DialogTitle>
-          <DialogDescription>
-            {jobTitle ? `Share "${jobTitle}" with other users` : "Share this job with other users"}
-          </DialogDescription>
-        </DialogHeader>
+        <ShareDialogHeader jobTitle={jobTitle} />
 
         <div className="grid gap-4 py-4">
-          <div className="flex items-center gap-2">
-            <Input
-              placeholder="Email address"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="flex-grow"
-            />
-            <Select
-              value={permission}
-              onValueChange={setPermission}
-            >
-              <SelectTrigger className="w-[100px]">
-                <SelectValue placeholder="Permission" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="view">View</SelectItem>
-                <SelectItem value="edit">Edit</SelectItem>
-                <SelectItem value="admin">Admin</SelectItem>
-              </SelectContent>
-            </Select>
-            <Button 
-              onClick={handleShare} 
-              size="sm" 
-              disabled={isSubmitting}
-            >
-              <UserPlus className="h-4 w-4 mr-1" />
-              Share
-            </Button>
-          </div>
+          <ShareUserForm 
+            onShare={handleShare} 
+            isSubmitting={isSubmitting} 
+          />
 
           <div className="mt-2">
             <h4 className="text-sm font-medium mb-2">Shared with</h4>
-            {sharedWith.length === 0 ? (
-              <p className="text-sm text-muted-foreground">This job has not been shared with anyone yet</p>
-            ) : (
-              <div className="space-y-2">
-                {sharedWith.map((user) => (
-                  <div key={user.id} className="flex items-center justify-between bg-muted/50 p-2 rounded-md">
-                    <div>
-                      <p className="text-sm font-medium">{user.email}</p>
-                      <p className="text-xs text-muted-foreground capitalize">{user.permissions}</p>
-                    </div>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => handleRemoveShare(user.id)}
-                    >
-                      <Trash2 className="h-4 w-4 text-red-500" />
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            )}
+            <SharedUsersList 
+              users={sharedWith} 
+              onRemoveUser={handleRemoveShare} 
+            />
           </div>
         </div>
 
-        <div className="flex justify-end">
-          <Button variant="outline" onClick={onClose}>
-            Close
-          </Button>
-        </div>
+        <ShareDialogFooter onClose={onClose} />
       </DialogContent>
     </Dialog>
   );
