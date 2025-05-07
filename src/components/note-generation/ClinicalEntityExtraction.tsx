@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 interface ClinicalEntityExtractionProps {
   noteId: string;
   noteContent?: string;
+  onEntitiesExtracted?: (entities: Entity[]) => void;
 }
 
 interface Entity {
@@ -21,7 +22,11 @@ interface Entity {
   end: number;
 }
 
-export function ClinicalEntityExtraction({ noteId, noteContent }: ClinicalEntityExtractionProps) {
+export function ClinicalEntityExtraction({ 
+  noteId, 
+  noteContent, 
+  onEntitiesExtracted 
+}: ClinicalEntityExtractionProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [noteText, setNoteText] = useState<string>(noteContent || '');
   const [entities, setEntities] = useState<Entity[]>([]);
@@ -68,6 +73,11 @@ export function ClinicalEntityExtraction({ noteId, noteContent }: ClinicalEntity
       // Process and format the entities
       if (data.entities && Array.isArray(data.entities)) {
         setEntities(data.entities);
+        
+        // Pass entities to parent component if callback is provided
+        if (onEntitiesExtracted) {
+          onEntitiesExtracted(data.entities);
+        }
         
         // Organize entities by category
         const categorized: Record<string, Entity[]> = {};

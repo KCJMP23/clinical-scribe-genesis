@@ -29,6 +29,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { NoteEditingForm } from "@/components/NoteEditingForm";
 import { useNoteMemory } from "@/hooks/useNoteMemory";
 import { useAuth } from "@/contexts/AuthContext";
+import { ClinicalEntityExtraction } from "@/components/note-generation/ClinicalEntityExtraction";
+import { ClinicalEntityHighlighter } from "@/components/note-generation/ClinicalEntityHighlighter";
 
 interface Patient {
   id: string;
@@ -103,6 +105,8 @@ const PatientDetail = () => {
   const { user } = useAuth();
   const { applyLearningToNote } = useNoteMemory();
   const [isApplyingAI, setIsApplyingAI] = useState(false);
+  const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null);
+  const [extractedEntities, setExtractedEntities] = useState<any[]>([]);
 
   useEffect(() => {
     if (id) {
@@ -348,6 +352,11 @@ const PatientDetail = () => {
     }
   };
 
+  // Clear extracted entities when changing notes
+  useEffect(() => {
+    setExtractedEntities([]);
+  }, [selectedNoteId]);
+
   if (loading) {
     return (
       <Layout>
@@ -486,72 +495,118 @@ const PatientDetail = () => {
                 Generate New Note
               </Button>
             </div>
-            <div className="grid gap-4">
-              {notes.length > 0 ? (
-                notes.map((note) => (
-                  <Card key={note.id} className="overflow-hidden">
-                    <CardHeader className="py-3 flex flex-row items-center justify-between px-4">
-                      <div>
-                        <CardTitle className="text-lg">{note.title}</CardTitle>
-                        <div className="flex flex-wrap items-center gap-2 mt-1">
-                          <Badge variant="outline" className={cn("font-normal", getNoteTypeStyle(note.type))}>
-                            {note.type}
-                          </Badge>
-                          <span className="text-xs text-muted-foreground">
-                            {formatDate(note.created_at)}
-                          </span>
+            
+            {notes.length > 0 ? (
+              <div className="grid md:grid-cols-3 gap-4">
+                <div className="md:col-span-2 space-y-4">
+                  {notes.map((note) => (
+                    <Card key={note.id} className="overflow-hidden">
+                      <CardHeader className="py-3 flex flex-row items-center justify-between px-4">
+                        <div>
+                          <CardTitle className="text-lg">{note.title}</CardTitle>
+                          <div className="flex flex-wrap items-center gap-2 mt-1">
+                            <Badge variant="outline" className={cn("font-normal", getNoteTypeStyle(note.type))}>
+                              {note.type}
+                            </Badge>
+                            <span className="text-xs text-muted-foreground">
+                              {formatDate(note.created_at)}
+                            </span>
+                          </div>
                         </div>
-                      </div>
-                      
-                      {editNoteId !== note.id && (
-                        <Button 
-                          variant="ghost" 
-                          size="sm" 
-                          className="h-8 w-8 p-0"
-                          onClick={() => handleEditNote(note)}
-                        >
-                          <PenSquare className="h-4 w-4" />
-                          <span className="sr-only">Edit note</span>
-                        </Button>
-                      )}
-                    </CardHeader>
-                    <CardContent className="px-4 py-3">
-                      {editNoteId === note.id ? (
-                        <NoteEditingForm
-                          noteId={note.id}
-                          originalContent={note.content}
-                          onSave={async (content) => {
-                            setEditedNoteContent(content);
-                            await handleSaveNote();
-                          }}
-                          onCancel={() => setEditNoteId(null)}
-                        />
-                      ) : (
-                        <div className="whitespace-pre-line">{note.content}</div>
-                      )}
-                    </CardContent>
-                  </Card>
-                ))
-              ) : (
-                <Card>
-                  <CardContent className="py-8 flex justify-center items-center flex-col">
-                    <FileText className="h-12 w-12 text-muted-foreground mb-3" />
-                    <p className="text-muted-foreground text-center">
-                      No notes found for this patient.
-                    </p>
-                    <Button 
-                      variant="outline" 
-                      size="sm" 
-                      className="mt-4"
-                      onClick={() => setIsNoteDialogOpen(true)}
-                    >
-                      <Plus className="mr-1.5 h-4 w-4" />
-                      Generate a Note
-                    </Button>
-                  </CardContent>
-                </Card>
-              )}
-            </div>
+                        
+                        <div className="flex gap-2">
+                          <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            className="h-8 w-8 p-0"
+                            onClick={() => setSelectedNoteId(selectedNoteId === note.id ? null : note.id)}
+                          >
+                            <Brain className="h-4 w-4" />
+                            <span className="sr-only">Analyze note</span>
+                          </Button>
+                          
+                          {editNoteId !== note.id && (
+                            <Button 
+                              variant="ghost" 
+                              size="sm" 
+                              className="h-8 w-8 p-0"
+                              onClick={() => handleEditNote(note)}
+                            >
+                              <PenSquare className="h-4 w-4" />
+                              <span className="sr-only">Edit note</span>
+                            </Button>
+                          )}
+                        </div>
+                      </CardHeader>
+                      <CardContent className="px-4 py-3">
+                        {editNoteId === note.id ? (
+                          <NoteEditingForm
+                            noteId={note.id}
+                            originalContent={note.content}
+                            onSave={async (content) => {
+                              setEditedNoteContent(content);
+                              await handleSaveNote();
+                            }}
+                            onCancel={() => setEditNoteId(null)}
+                          />
+                        ) : (
+                          selectedNoteId === note.id && extractedEntities.length > 0 ? (
+                            <ClinicalEntityHighlighter 
+                              content={note.content}
+                              entities={extractedEntities}
+                            />
+                          ) : (
+                            <div className="whitespace-pre-line">{note.content}</div>
+                          )
+                        )}
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+                
+                <div>
+                  {selectedNoteId && (
+                    <ClinicalEntityExtraction 
+                      noteId={selectedNoteId} 
+                      noteContent={notes.find(n => n.id === selectedNoteId)?.content}
+                      onEntitiesExtracted={(entities) => setExtractedEntities(entities)}
+                    />
+                  )}
+                </div>
+              </div>
+            ) : (
+              <Card>
+                <CardContent className="py-8 flex justify-center items-center flex-col">
+                  <FileText className="h-12 w-12 text-muted-foreground mb-3" />
+                  <p className="text-muted-foreground text-center">
+                    No notes found for this patient.
+                  </p>
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    className="mt-4"
+                    onClick={() => setIsNoteDialogOpen(true)}
+                  >
+                    <Plus className="mr-1.5 h-4 w-4" />
+                    Generate a Note
+                  </Button>
+                </CardContent>
+              </Card>
+            )}
+            
+            <Dialog open={isNoteDialogOpen} onOpenChange={setIsNoteDialogOpen}>
+              <DialogContent className="sm:max-w-[500px]">
+                <DialogHeader>
+                  <DialogTitle>Generate Clinical Note</DialogTitle>
+                </DialogHeader>
+                {id && (
+                  <NoteGenerator 
+                    patientId={id} 
+                    onNoteGenerated={handleNoteGenerated}
+                  />
+                )}
+              </DialogContent>
+            </Dialog>
           </TabsContent>
           
           <TabsContent value="medications" className="mt-0">
