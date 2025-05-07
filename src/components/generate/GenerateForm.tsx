@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -194,7 +193,7 @@ export function GenerateForm() {
                         <SelectValue placeholder="Any gender" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="">Any gender</SelectItem>
+                        <SelectItem value="any">Any gender</SelectItem>
                         <SelectItem value="M">Male</SelectItem>
                         <SelectItem value="F">Female</SelectItem>
                       </SelectContent>

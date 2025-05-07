@@ -53,8 +53,8 @@ export function ShareJobDialog({ jobId, isOpen, onClose, currentUser }: ShareDia
           />
 
           <SharedUsersList 
-            sharedWith={sharedWith} 
-            onRemoveShare={handleRemoveShare} 
+            users={sharedWith} 
+            onRemoveUser={handleRemoveShare} 
           />
         </div>
 
