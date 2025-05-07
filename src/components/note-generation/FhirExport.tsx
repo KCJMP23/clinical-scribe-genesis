@@ -36,6 +36,9 @@ export function FhirExport({ patientId, noteType }: FhirExportProps) {
     };
     
     loadSavedServers();
+    
+    // Check if already connected
+    setIsConnected(fhirService.isConnected());
   }, []);
   
   // Handle server connection status change

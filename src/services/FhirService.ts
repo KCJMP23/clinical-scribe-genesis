@@ -1,5 +1,4 @@
 
-import Client from 'fhir-kit-client';
 import { Bundle } from 'fhir/r4';
 import { toast } from 'sonner';
 
@@ -26,7 +25,6 @@ export interface FhirExportOptions {
 }
 
 export class FhirService {
-  private client: Client | null = null;
   private serverConfig: FhirServerConfig | null = null;
 
   constructor(serverConfig?: FhirServerConfig) {
@@ -40,31 +38,8 @@ export class FhirService {
    */
   connectToServer(config: FhirServerConfig): boolean {
     try {
-      const options: any = {
-        baseUrl: config.baseUrl
-      };
-
-      // Add authentication based on type
-      switch (config.authType) {
-        case 'basic':
-          if (config.username && config.password) {
-            options.customHeaders = {
-              Authorization: `Basic ${btoa(`${config.username}:${config.password}`)}`
-            };
-          }
-          break;
-        case 'token':
-          if (config.token) {
-            options.customHeaders = {
-              Authorization: `Bearer ${config.token}`
-            };
-          }
-          break;
-      }
-
-      this.client = new Client(options);
+      // Store the server configuration
       this.serverConfig = config;
-      
       return true;
     } catch (error) {
       console.error('Failed to connect to FHIR server:', error);
@@ -76,19 +51,19 @@ export class FhirService {
    * Check if connected to a FHIR server
    */
   isConnected(): boolean {
-    return !!this.client && !!this.serverConfig;
+    return !!this.serverConfig;
   }
 
   /**
    * Export a FHIR bundle to the connected server
    */
   async exportBundle(bundle: Bundle): Promise<{ success: boolean; message: string; resourceIds?: string[] }> {
-    if (!this.client) {
+    if (!this.isConnected()) {
       return { success: false, message: 'Not connected to any FHIR server' };
     }
 
     try {
-      // For a real transaction, we'd use transaction bundle type
+      // Create a transaction bundle
       const transactionBundle: Bundle = {
         ...bundle,
         type: 'transaction',
@@ -101,12 +76,35 @@ export class FhirService {
         }))
       };
 
-      const response = await this.client.transaction({
-        body: transactionBundle
+      // Instead of using the client library, we'll use fetch API
+      const headers: HeadersInit = {
+        'Content-Type': 'application/fhir+json'
+      };
+
+      // Add authentication if configured
+      if (this.serverConfig) {
+        if (this.serverConfig.authType === 'basic' && this.serverConfig.username && this.serverConfig.password) {
+          headers['Authorization'] = `Basic ${btoa(`${this.serverConfig.username}:${this.serverConfig.password}`)}`;
+        } else if (this.serverConfig.authType === 'token' && this.serverConfig.token) {
+          headers['Authorization'] = `Bearer ${this.serverConfig.token}`;
+        }
+      }
+
+      // Send the request
+      const response = await fetch(`${this.serverConfig?.baseUrl}`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(transactionBundle)
       });
 
-      // Extract created resource IDs
-      const resourceIds = response.entry?.map(entry => entry?.response?.location || '') || [];
+      if (!response.ok) {
+        throw new Error(`Server responded with ${response.status}: ${response.statusText}`);
+      }
+
+      const responseData = await response.json();
+
+      // Simulate resource IDs from response
+      const resourceIds = responseData.entry?.map((entry: any) => entry?.response?.location || '') || [];
       
       return { 
         success: true, 
@@ -130,7 +128,6 @@ export class FhirService {
       
       if (format === 'xml') {
         // In a real app, you would use a proper XML converter
-        // This is a simplified placeholder
         contentType = 'application/fhir+xml';
         fileExtension = 'xml';
         content = '<Bundle xmlns="http://hl7.org/fhir"><!-- XML conversion not implemented --></Bundle>';
@@ -159,20 +156,41 @@ export class FhirService {
    * Validate a FHIR resource against the connected server
    */
   async validateResource(resource: any): Promise<{ valid: boolean; issues?: any[] }> {
-    if (!this.client) {
+    if (!this.isConnected()) {
       throw new Error('Not connected to any FHIR server');
     }
 
     try {
-      const response = await this.client.operation({
-        name: '$validate',
-        resourceType: resource.resourceType,
-        input: resource
+      // Instead of using client library, we'll use fetch API for validation
+      const headers: HeadersInit = {
+        'Content-Type': 'application/fhir+json'
+      };
+
+      // Add authentication if configured
+      if (this.serverConfig) {
+        if (this.serverConfig.authType === 'basic' && this.serverConfig.username && this.serverConfig.password) {
+          headers['Authorization'] = `Basic ${btoa(`${this.serverConfig.username}:${this.serverConfig.password}`)}`;
+        } else if (this.serverConfig.authType === 'token' && this.serverConfig.token) {
+          headers['Authorization'] = `Bearer ${this.serverConfig.token}`;
+        }
+      }
+
+      // Use the $validate operation
+      const response = await fetch(`${this.serverConfig?.baseUrl}/${resource.resourceType}/$validate`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(resource)
       });
+
+      if (!response.ok) {
+        throw new Error(`Validation failed: ${response.statusText}`);
+      }
+
+      const validationResult = await response.json();
       
       return {
-        valid: response.issue?.every(i => i.severity !== 'error') || false,
-        issues: response.issue
+        valid: validationResult.issue?.every((i: any) => i.severity !== 'error') || false,
+        issues: validationResult.issue
       };
     } catch (error) {
       console.error('Validation error:', error);

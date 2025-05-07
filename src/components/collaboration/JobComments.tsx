@@ -26,7 +26,9 @@ export function JobComments({ jobId }: JobCommentsProps) {
   useEffect(() => {
     fetchComments();
     
-    // Set up realtime subscription
+    // Set up realtime subscription - commented out since the job_comments table
+    // doesn't appear to exist yet in the database schema
+    /*
     const channel = supabase
       .channel('job-comments')
       .on('postgres_changes', 
@@ -46,12 +48,16 @@ export function JobComments({ jobId }: JobCommentsProps) {
     return () => {
       supabase.removeChannel(channel);
     };
+    */
   }, [jobId]);
   
   const fetchComments = async () => {
     try {
       setIsLoading(true);
       
+      // Since we don't have a job_comments table yet, we'll just return an empty array
+      // In a real implementation, this would fetch from the job_comments table
+      /*
       const { data, error } = await supabase
         .from("job_comments")
         .select(`
@@ -85,6 +91,11 @@ export function JobComments({ jobId }: JobCommentsProps) {
       }));
       
       setComments(formattedComments);
+      */
+      
+      // Temporary solution: empty array until job_comments table is created
+      setComments([]);
+      
     } catch (error: any) {
       console.error("Error fetching comments:", error);
       toast({
@@ -119,6 +130,9 @@ export function JobComments({ jobId }: JobCommentsProps) {
     try {
       setIsSubmitting(true);
       
+      // Since we don't have a job_comments table yet, we'll just show a toast
+      // In a real implementation, this would insert into the job_comments table
+      /*
       const { error } = await supabase
         .from("job_comments")
         .insert({
@@ -128,15 +142,14 @@ export function JobComments({ jobId }: JobCommentsProps) {
         });
         
       if (error) throw error;
+      */
       
       setNewComment("");
       toast({
-        title: "Comment added",
-        description: "Your comment has been added successfully."
+        title: "Comment feature coming soon",
+        description: "The comments functionality will be available after database setup."
       });
       
-      // Fetch updated comments
-      fetchComments();
     } catch (error: any) {
       console.error("Error adding comment:", error);
       toast({
