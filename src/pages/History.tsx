@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { Layout } from "@/components/layout/Layout";
@@ -14,6 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { AdvancedSearch } from "@/components/search/AdvancedSearch";
 import { AdvancedFilter } from "@/types/collaboration";
+import { ShareJobDialog } from "@/components/collaboration/ShareJobDialog";
 
 const History = () => {
   const [searchTerm, setSearchTerm] = useState("");
@@ -28,6 +28,10 @@ const History = () => {
   const { toast } = useToast();
   const { user } = useAuth();
   const navigate = useNavigate();
+  
+  // Add state for sharing dialog
+  const [shareJobDialogOpen, setShareJobDialogOpen] = useState<boolean>(false);
+  const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
 
   useEffect(() => {
     if (user) {
@@ -193,6 +197,12 @@ const History = () => {
     }
   };
 
+  // Add function to open share dialog
+  const handleOpenShareDialog = (jobId: string) => {
+    setSelectedJobId(jobId);
+    setShareJobDialogOpen(true);
+  };
+  
   const handleViewDetails = (jobId: string) => {
     navigate(`/job/${jobId}`);
   };
@@ -271,6 +281,16 @@ const History = () => {
             New Generation
           </Button>
         </div>
+        
+        {/* Add ShareJobDialog */}
+        {selectedJobId && (
+          <ShareJobDialog
+            jobId={selectedJobId}
+            isOpen={shareJobDialogOpen}
+            onClose={() => setShareJobDialogOpen(false)}
+            currentUser={user}
+          />
+        )}
 
         <Tabs defaultValue="my-jobs" value={activeTab} onValueChange={handleTabChange}>
           <TabsList>
@@ -281,6 +301,7 @@ const History = () => {
             </TabsTrigger>
           </TabsList>
 
+          {/* Inside the Tabs content, update the GenerationHistoryItem to include the sharing handler */}
           <TabsContent value="my-jobs" className="space-y-4">
             <Card>
               <CardHeader>
@@ -378,6 +399,7 @@ const History = () => {
                         job={job} 
                         onViewDetails={handleViewDetails}
                         showShareButton={true}
+                        onShareClick={handleOpenShareDialog}
                       />
                     ))
                   )}

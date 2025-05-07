@@ -393,6 +393,41 @@ export type Database = {
         }
         Relationships: []
       }
+      shared_jobs: {
+        Row: {
+          created_at: string
+          id: string
+          job_id: string
+          permissions: string
+          shared_with_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          job_id: string
+          permissions: string
+          shared_with_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          job_id?: string
+          permissions?: string
+          shared_with_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shared_jobs_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "generation_jobs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never

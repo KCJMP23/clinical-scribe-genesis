@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import {
   Dialog,
@@ -57,15 +58,36 @@ export function ShareJobDialog({ jobId, isOpen, onClose, currentUser }: ShareDia
     if (!jobId) return;
 
     try {
-      // This approach avoids using the 'shared_jobs' table that's causing type errors
-      // Instead, we can simulate the query result for now
-      // In a real implementation, we would need to ensure this table exists
-      
-      // Simulated query result - replace with real query once table is created
-      const sharedUsers: SharedJobUser[] = [];
+      // Query the shared_jobs table to get all users this job is shared with
+      const { data, error } = await supabase
+        .from('shared_jobs')
+        .select(`
+          id,
+          permissions,
+          profiles:shared_with_id (
+            id, 
+            email:username
+          )
+        `)
+        .eq('job_id', jobId);
+
+      if (error) throw error;
+
+      // Transform the data into the format we need
+      const sharedUsers: SharedJobUser[] = data.map(share => ({
+        id: share.profiles.id,
+        email: share.profiles.email || 'No email',
+        permissions: share.permissions as 'view' | 'edit' | 'admin'
+      }));
+
       setSharedWith(sharedUsers);
     } catch (error) {
       console.error("Error fetching shared users:", error);
+      toast({
+        title: "Error",
+        description: "Failed to load shared users",
+        variant: "destructive"
+      });
     }
   };
 
@@ -86,24 +108,43 @@ export function ShareJobDialog({ jobId, isOpen, onClose, currentUser }: ShareDia
       const { data: userData, error: userError } = await supabase
         .from('profiles')
         .select('id')
-        .eq('email', email)
+        .eq('username', email)
         .single();
 
       if (userError) {
         throw new Error("User not found with this email");
       }
 
-      // Instead of directly inserting, we'll show a simulation message for now
-      // since the shared_jobs table isn't in the schema yet
-      
+      // Check if sharing with self
+      if (userData.id === currentUser.id) {
+        throw new Error("You cannot share a job with yourself");
+      }
+
+      // Check if already shared with this user
+      const isAlreadyShared = sharedWith.some(user => user.id === userData.id);
+      if (isAlreadyShared) {
+        throw new Error("This job is already shared with this user");
+      }
+
+      // Insert into shared_jobs table
+      const { error: shareError } = await supabase
+        .from('shared_jobs')
+        .insert({
+          job_id: jobId,
+          user_id: currentUser.id,
+          shared_with_id: userData.id,
+          permissions: permission
+        });
+
+      if (shareError) throw shareError;
+
       toast({
-        title: "Sharing simulated",
-        description: `The job would be shared with ${email} with ${permission} permissions`,
+        title: "Job shared",
+        description: `Job has been shared with ${email} successfully`,
       });
 
       setEmail("");
       fetchSharedUsers();
-
     } catch (error: any) {
       toast({
         title: "Failed to share",
@@ -116,16 +157,26 @@ export function ShareJobDialog({ jobId, isOpen, onClose, currentUser }: ShareDia
   };
 
   const handleRemoveShare = async (userId: string) => {
-    if (!jobId || !userId) return;
+    if (!jobId || !userId || !currentUser) return;
 
     try {
-      // This would remove the share, but we're simulating since the table doesn't exist
+      // Delete the share record
+      const { error } = await supabase
+        .from('shared_jobs')
+        .delete()
+        .eq('job_id', jobId)
+        .eq('shared_with_id', userId)
+        .eq('user_id', currentUser.id);
+
+      if (error) throw error;
+
       toast({
         title: "Access removed",
-        description: "User's access would be removed in a real implementation",
+        description: "User's access to this job has been removed",
       });
 
-      fetchSharedUsers();
+      // Update the UI by removing the user from the list
+      setSharedWith(sharedWith.filter(user => user.id !== userId));
     } catch (error: any) {
       toast({
         title: "Failed to remove access",
