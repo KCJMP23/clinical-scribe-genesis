@@ -45,7 +45,7 @@ export function NoteTabContent({
   const showNoteContent = activeSubTab === 'notes';
 
   return (
-    <>
+    <div className="bg-background/60 backdrop-blur-md">
       <SubTabBar 
         activeSubTab={activeSubTab}
         onSelectSubTab={onTabChange}
@@ -84,6 +84,6 @@ export function NoteTabContent({
           </p>
         </div>
       )}
-    </>
+    </div>
   );
 }

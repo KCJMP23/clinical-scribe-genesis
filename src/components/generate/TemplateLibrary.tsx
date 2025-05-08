@@ -49,13 +49,13 @@ export function TemplateLibrary({ currentConfig, onSelectTemplate }: TemplateLib
           id: item.id,
           name: item.name,
           description: item.description,
-          patientCount: item.patientCount,
+          patientCount: item.patientcount,
           location: item.location,
           gender: item.gender,
-          ageMin: item.ageMin,
-          ageMax: item.ageMax,
+          ageMin: item.agemin,
+          ageMax: item.agemax,
           modules: item.modules,
-          customInstructions: item.customInstructions,
+          customInstructions: item.custominstructions,
           createdAt: item.created_at
         }));
         
@@ -92,13 +92,13 @@ export function TemplateLibrary({ currentConfig, onSelectTemplate }: TemplateLib
         user_id: user.id,
         name: newTemplate.name,
         description: newTemplate.description,
-        patientCount: newTemplate.patientCount,
+        patientcount: newTemplate.patientCount,
         location: newTemplate.location,
         gender: newTemplate.gender,
-        ageMin: newTemplate.ageMin,
-        ageMax: newTemplate.ageMax,
+        agemin: newTemplate.ageMin,
+        agemax: newTemplate.ageMax,
         modules: newTemplate.modules,
-        customInstructions: newTemplate.customInstructions
+        custominstructions: newTemplate.customInstructions
       };
       
       const { data, error } = await supabase
@@ -113,13 +113,13 @@ export function TemplateLibrary({ currentConfig, onSelectTemplate }: TemplateLib
         id: data.id,
         name: data.name,
         description: data.description,
-        patientCount: data.patientCount,
+        patientCount: data.patientcount,
         location: data.location,
         gender: data.gender,
-        ageMin: data.ageMin,
-        ageMax: data.ageMax,
+        ageMin: data.agemin,
+        ageMax: data.agemax,
         modules: data.modules,
-        customInstructions: data.customInstructions,
+        customInstructions: data.custominstructions,
         createdAt: data.created_at
       };
       

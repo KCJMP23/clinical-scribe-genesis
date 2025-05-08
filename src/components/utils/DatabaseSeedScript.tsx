@@ -6,12 +6,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-import { Loader2, Database } from "lucide-react";
+import { Loader2, Database, Info } from "lucide-react";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
+import { Slider } from "@/components/ui/slider";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export function DatabaseSeedScript() {
   const [patientCount, setPatientCount] = useState(5);
-  const [recordDepth, setRecordDepth] = useState(10);
+  const [recordRichness, setRecordRichness] = useState(10);
+  const [dataSource, setDataSource] = useState("full");
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState<any>(null);
   const { toast } = useToast();
@@ -34,7 +37,8 @@ export function DatabaseSeedScript() {
       const { data: seedData, error: seedError } = await supabase.functions.invoke("seed-database", {
         body: { 
           patientCount, 
-          notesPerPatient: 1 // Start with just 1 note per patient
+          notesPerPatient: 1, // Start with just 1 note per patient
+          dataSource
         }
       });
 
@@ -49,9 +53,13 @@ export function DatabaseSeedScript() {
       // Extract the patient IDs
       const patientIds = seedData.patients.map((patient: any) => patient.id);
 
-      // Now enhance each patient record
+      // Now enhance each patient record with specified richness
       const { data: enhanceData, error: enhanceError } = await supabase.functions.invoke("generate-comprehensive-records", {
-        body: { patientIds }
+        body: { 
+          patientIds,
+          recordRichness: recordRichness,
+          dataSource
+        }
       });
 
       if (enhanceError) {
@@ -66,7 +74,7 @@ export function DatabaseSeedScript() {
 
       toast({
         title: "Database seeded successfully",
-        description: `Created and enhanced ${patientIds.length} patient records`
+        description: `Created and enhanced ${patientIds.length} rich patient records`
       });
     } catch (error: any) {
       console.error("Error in database seeding:", error);
@@ -81,12 +89,12 @@ export function DatabaseSeedScript() {
   };
 
   return (
-    <Card>
+    <Card className="bg-background/70 backdrop-blur-md border-border">
       <CardHeader>
         <CardTitle>Rich Patient Data Generator</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="grid grid-cols-2 gap-4">
+      <CardContent className="space-y-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="space-y-2">
             <Label htmlFor="patientCount">Number of Patients</Label>
             <Input
@@ -96,6 +104,7 @@ export function DatabaseSeedScript() {
               max={20}
               value={patientCount}
               onChange={(e) => setPatientCount(parseInt(e.target.value) || 1)}
+              className="bg-background/90"
             />
             <p className="text-xs text-muted-foreground">
               Generate between 1-20 patients (recommended: 5)
@@ -103,20 +112,67 @@ export function DatabaseSeedScript() {
           </div>
           
           <div className="space-y-2">
-            <Label htmlFor="recordDepth">Record Richness</Label>
-            <Input
-              id="recordDepth"
-              type="number"
-              min={1}
-              max={25}
-              value={recordDepth}
-              onChange={(e) => setRecordDepth(parseInt(e.target.value) || 1)}
-            />
-            <p className="text-xs text-muted-foreground">
-              Higher values create more detailed patient records (1-25)
+            <Label htmlFor="recordRichness">Data Richness Level</Label>
+            <div className="pt-6">
+              <Slider
+                id="recordRichness"
+                min={1}
+                max={25}
+                step={1}
+                value={[recordRichness]}
+                onValueChange={(values) => setRecordRichness(values[0])}
+                className="py-2"
+              />
+            </div>
+            <div className="flex justify-between text-xs text-muted-foreground">
+              <span>Basic</span>
+              <span>Standard</span>
+              <span>Comprehensive</span>
+            </div>
+            <p className="text-xs text-muted-foreground pt-1">
+              Current setting: {recordRichness} - {
+                recordRichness < 8 ? "Basic" : recordRichness < 15 ? "Standard" : "Comprehensive"
+              } patient records
             </p>
           </div>
         </div>
+        
+        <div className="space-y-2">
+          <Label htmlFor="dataSource">Data Source</Label>
+          <Select 
+            value={dataSource}
+            onValueChange={setDataSource}
+          >
+            <SelectTrigger id="dataSource" className="bg-background/90">
+              <SelectValue placeholder="Select a data source" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="full">Full Synthesis (AI + Templates)</SelectItem>
+              <SelectItem value="templates">Templates Only (Faster)</SelectItem>
+              <SelectItem value="ai">AI Generation Only (Better Quality)</SelectItem>
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">
+            Choose how to generate the clinical data
+          </p>
+        </div>
+        
+        <Alert variant="default" className="bg-blue-50 border-blue-200 text-blue-800">
+          <Info className="h-4 w-4" />
+          <AlertTitle>Enhanced Generation Options</AlertTitle>
+          <AlertDescription>
+            <p className="text-sm">
+              Comprehensive record generation creates realistic patient data including:
+            </p>
+            <ul className="list-disc pl-5 text-sm mt-2">
+              <li>Multiple conditions with appropriate comorbidities</li>
+              <li>Medications aligned with diagnoses</li>
+              <li>Relevant lab results and imaging studies</li>
+              <li>Complete clinical notes of various types</li>
+              <li>Chronologically realistic medical timelines</li>
+            </ul>
+          </AlertDescription>
+        </Alert>
         
         <Button
           onClick={handleSeedDatabase}
@@ -140,7 +196,7 @@ export function DatabaseSeedScript() {
           <Alert className="mt-4 bg-green-50 border-green-200 text-green-800">
             <AlertTitle>Database Seeded Successfully</AlertTitle>
             <AlertDescription>
-              <div className="space-y-2">
+              <div className="space-y-3">
                 <p>Created {results.patientCount} patient records with rich clinical data.</p>
                 
                 {results.patients && results.patients.length > 0 && (
@@ -162,11 +218,11 @@ export function DatabaseSeedScript() {
                     <ul className="mt-1 list-disc pl-5">
                       {results.enhancedData.map((record: any, index: number) => (
                         <li key={index} className="text-sm">
-                          Patient {index + 1}: Added {record.addedData.conditions} conditions, 
-                          {record.addedData.medications} medications, 
-                          {record.addedData.labs} labs, 
-                          {record.addedData.imaging} imaging studies, 
-                          {record.addedData.notes} notes
+                          Patient {index + 1}: Added {record.addedData?.conditions || 0} conditions, {' '}
+                          {record.addedData?.medications || 0} medications, {' '}
+                          {record.addedData?.labs || 0} labs, {' '}
+                          {record.addedData?.imaging || 0} imaging studies, {' '}
+                          {record.addedData?.notes || 0} notes
                         </li>
                       ))}
                     </ul>

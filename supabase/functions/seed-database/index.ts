@@ -11,6 +11,7 @@ const corsHeaders = {
 type SeedConfig = {
   patientCount?: number;
   notesPerPatient?: number;
+  dataSource?: 'full' | 'templates' | 'ai';
 }
 
 serve(async (req: Request) => {
@@ -31,7 +32,7 @@ serve(async (req: Request) => {
     );
 
     // Parse request body
-    const { patientCount = 1, notesPerPatient = 5 } = await req.json() as SeedConfig;
+    const { patientCount = 1, notesPerPatient = 5, dataSource = 'full' } = await req.json() as SeedConfig;
     
     // Validate inputs
     if (patientCount <= 0 || notesPerPatient <= 0 || patientCount > 10 || notesPerPatient > 10) {
@@ -302,12 +303,12 @@ Thank you for this consultation. I am happy to provide ongoing management during
     for (let i = 0; i < patientCount; i++) {
       const gender = Math.random() > 0.5 ? "Male" : "Female";
       const firstName = gender === "Male" 
-        ? ["James", "John", "Robert", "Michael", "William", "David"][Math.floor(Math.random() * 6)]
-        : ["Mary", "Patricia", "Jennifer", "Linda", "Elizabeth", "Barbara"][Math.floor(Math.random() * 6)];
+        ? ["James", "John", "Robert", "Michael", "William", "David", "Thomas", "Christopher", "Joseph", "Daniel"][Math.floor(Math.random() * 10)]
+        : ["Mary", "Patricia", "Jennifer", "Linda", "Elizabeth", "Barbara", "Susan", "Margaret", "Jessica", "Sarah"][Math.floor(Math.random() * 10)];
       
-      const lastName = ["Smith", "Johnson", "Williams", "Jones", "Brown", "Davis", "Miller", "Wilson"][Math.floor(Math.random() * 8)];
+      const lastName = ["Smith", "Johnson", "Williams", "Jones", "Brown", "Davis", "Miller", "Wilson", "Moore", "Taylor", "Anderson", "Thomas", "Jackson", "White", "Harris"][Math.floor(Math.random() * 15)];
       
-      // Random date between 20-80 years ago
+      // Random date between 20-80 years ago for more variety
       const now = new Date();
       const year = now.getFullYear() - Math.floor(Math.random() * 60 + 20);
       const month = Math.floor(Math.random() * 12) + 1;
@@ -324,7 +325,7 @@ Thank you for this consultation. I am happy to provide ongoing management during
           first_name: firstName,
           last_name: lastName,
           date_of_birth: dob,
-          gender,
+          gender: gender === "Male" ? "M" : "F",
           mrn
         })
         .select()
@@ -335,25 +336,39 @@ Thank you for this consultation. I am happy to provide ongoing management during
         continue;
       }
       
-      patients.push(patient);
+      patients.push({
+        id: patient.id,
+        name: `${firstName} ${lastName}`,
+        gender: gender === "Male" ? "M" : "F",
+        age: now.getFullYear() - year,
+        mrn
+      });
       
-      // Create notes for this patient
-      for (let j = 0; j < notesPerPatient; j++) {
-        const noteType = noteTypes[Math.floor(Math.random() * noteTypes.length)];
-        const template = noteTemplates[noteType as keyof typeof noteTemplates];
-        
-        // Create note
-        const { error: noteError } = await supabaseClient
-          .from('medical_notes')
-          .insert({
-            patient_id: patient.id,
-            type: noteType,
-            title: `${template.title} - ${new Date().toISOString().split('T')[0]}`,
-            content: template.content(`${firstName} ${lastName}`).replace('[AGE]', (now.getFullYear() - year).toString()).replace('[GENDER]', gender.toLowerCase()).replace('[MRN]', mrn).replace('[DOB]', dob),
-          });
+      // If using the basic seeding method, create initial notes
+      if (notesPerPatient > 0) {
+        for (let j = 0; j < notesPerPatient; j++) {
+          const noteType = noteTypes[Math.floor(Math.random() * noteTypes.length)];
+          const template = noteTemplates[noteType as keyof typeof noteTemplates];
           
-        if (noteError) {
-          console.error("Error creating note:", noteError);
+          // Create note with randomized date within the last year
+          const noteDate = new Date();
+          noteDate.setDate(noteDate.getDate() - Math.floor(Math.random() * 365));
+          
+          // Create note
+          const { error: noteError } = await supabaseClient
+            .from('medical_notes')
+            .insert({
+              patient_id: patient.id,
+              type: noteType,
+              title: `${template.title} - ${noteDate.toISOString().split('T')[0]}`,
+              content: template.content(`${firstName} ${lastName}`).replace('[AGE]', (now.getFullYear() - year).toString()).replace('[GENDER]', gender.toLowerCase()).replace('[MRN]', mrn).replace('[DOB]', dob),
+              created_at: noteDate.toISOString(),
+              updated_at: noteDate.toISOString()
+            });
+            
+          if (noteError) {
+            console.error("Error creating note:", noteError);
+          }
         }
       }
     }
@@ -361,8 +376,8 @@ Thank you for this consultation. I am happy to provide ongoing management during
     return new Response(
       JSON.stringify({ 
         success: true, 
-        message: `Created ${patientCount} patients with ${notesPerPatient} notes each.`,
-        patients: patients.map(p => `${p.first_name} ${p.last_name} (ID: ${p.id})`) 
+        message: `Created ${patientCount} patients with ${notesPerPatient} initial notes each.`,
+        patients
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );

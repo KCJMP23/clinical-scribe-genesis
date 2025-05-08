@@ -24,7 +24,7 @@ export function RecentActivity() {
   };
 
   return (
-    <Card className="h-full">
+    <Card className="h-full bg-background/60 backdrop-blur-sm border border-border">
       <CardHeader>
         <CardTitle>Recent Activity</CardTitle>
         <CardDescription>
@@ -36,10 +36,10 @@ export function RecentActivity() {
           <div className="flex justify-center items-center h-32">
             <div className="animate-spin h-6 w-6 border-2 border-primary border-t-transparent rounded-full"></div>
           </div>
-        ) : recentNotes.length > 0 ? (
+        ) : recentNotes && recentNotes.length > 0 ? (
           <div className="space-y-4">
             {recentNotes.map((note) => (
-              <div key={note.id} className="flex flex-col sm:flex-row sm:items-center gap-4 rounded-lg border p-4">
+              <div key={note.id} className="flex flex-col sm:flex-row sm:items-center gap-4 rounded-lg border p-4 bg-background/80 backdrop-blur-sm">
                 <div className="rounded-lg bg-primary/10 p-2 shrink-0">
                   <FileText className="h-5 w-5 text-primary" />
                 </div>

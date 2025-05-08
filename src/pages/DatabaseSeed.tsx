@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Loader2, Database, Check } from "lucide-react";
+import { Loader2, Database, Check, Info } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -18,7 +18,7 @@ export default function DatabaseSeed() {
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
   const [createdPatients, setCreatedPatients] = useState<string[]>([]);
-  const [activeTab, setActiveTab] = useState("basic");
+  const [activeTab, setActiveTab] = useState("advanced");
   const { toast } = useToast();
 
   const handleSeedDatabase = async () => {
@@ -61,16 +61,32 @@ export default function DatabaseSeed() {
   return (
     <Layout>
       <div className="container py-8">
-        <h1 className="text-2xl font-bold mb-6">Database Seed Utility</h1>
+        <h1 className="text-2xl font-bold mb-6">Patient Record Generator</h1>
         
-        <Tabs value={activeTab} onValueChange={setActiveTab}>
+        <Alert className="mb-6 bg-blue-50 border-blue-200 text-blue-800">
+          <Info className="h-5 w-5" />
+          <AlertTitle className="text-blue-800">Enhanced Patient Record Generation</AlertTitle>
+          <AlertDescription>
+            <p>Our enhanced record generator now creates comprehensive patient profiles with realistic:</p>
+            <ul className="list-disc ml-5 mt-2 space-y-1">
+              <li>Clinical notes with multiple visit types</li>
+              <li>Medical conditions with appropriate comorbidities</li>
+              <li>Medication profiles that match diagnoses</li>
+              <li>Lab results and imaging studies</li>
+              <li>Chronological medical timelines</li>
+            </ul>
+            <p className="mt-2">Use the "Rich Patient Data" tab for the most comprehensive records.</p>
+          </AlertDescription>
+        </Alert>
+        
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
           <TabsList className="mb-4">
             <TabsTrigger value="basic">Basic Seed</TabsTrigger>
             <TabsTrigger value="advanced">Rich Patient Data</TabsTrigger>
           </TabsList>
           
           <TabsContent value="basic">
-            <Card className="mb-8">
+            <Card className="mb-8 bg-background/70 backdrop-blur-md border-border">
               <CardHeader>
                 <CardTitle>Seed Clinical Database</CardTitle>
                 <CardDescription>
@@ -89,6 +105,7 @@ export default function DatabaseSeed() {
                         max={10}
                         value={patientCount}
                         onChange={(e) => setPatientCount(parseInt(e.target.value) || 1)}
+                        className="bg-background/90"
                       />
                     </div>
                     <div className="space-y-2">
@@ -100,6 +117,7 @@ export default function DatabaseSeed() {
                         max={10}
                         value={notesPerPatient}
                         onChange={(e) => setNotesPerPatient(parseInt(e.target.value) || 1)}
+                        className="bg-background/90"
                       />
                     </div>
                   </div>

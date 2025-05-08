@@ -39,3 +39,18 @@ verify_jwt = false
 
 [edge_functions.generate-clinical-note]
 verify_jwt = false
+
+[edge_functions.seed-database]
+verify_jwt = false
+
+[edge_functions.generate-synthetic-data]
+verify_jwt = false
+
+[edge_functions.extract-clinical-entities]
+verify_jwt = false
+
+[edge_functions.learn-from-note-edit]
+verify_jwt = false
+
+[edge_functions.apply-note-learning]
+verify_jwt = false
