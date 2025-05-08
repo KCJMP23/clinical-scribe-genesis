@@ -4,6 +4,30 @@
  */
 
 /**
+ * Custom error classes for better error handling
+ */
+export class ValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ValidationError';
+  }
+}
+
+export class DataFetchError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'DataFetchError';
+  }
+}
+
+export class OpenAIError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'OpenAIError';
+  }
+}
+
+/**
  * Calculate age from date of birth
  */
 export function calculateAge(dateOfBirth: string): number {
@@ -17,6 +41,28 @@ export function calculateAge(dateOfBirth: string): number {
   }
   
   return age;
+}
+
+/**
+ * Validate request payload early
+ */
+export function validateRequest(payload: any): void {
+  if (!payload) {
+    throw new ValidationError("Request payload is missing");
+  }
+  
+  if (!payload.patientId) {
+    throw new ValidationError("Patient ID is required");
+  }
+
+  if (!payload.noteType) {
+    throw new ValidationError("Note type is required");
+  }
+
+  // Validate detailLevel if provided
+  if (payload.detailLevel && !['low', 'medium', 'high'].includes(payload.detailLevel)) {
+    throw new ValidationError("Detail level must be one of: low, medium, high");
+  }
 }
 
 /**
@@ -37,10 +83,14 @@ export function handleCorsOptions() {
 /**
  * Create formatted error response
  */
-export function createErrorResponse(error: string, status: number = 500) {
+export function createErrorResponse(error: Error | string, status: number = 500) {
+  const message = error instanceof Error ? error.message : error;
+  const errorType = error instanceof Error ? error.name : "GeneralError";
+  
+  console.error(`${errorType}: ${message}`);
+  
   return new Response(
-    JSON.stringify({ error }),
+    JSON.stringify({ error: message, type: errorType }),
     { status, headers: { ...corsHeaders, "Content-Type": "application/json" } }
   );
 }
-
