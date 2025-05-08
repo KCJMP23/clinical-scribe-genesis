@@ -15,8 +15,8 @@ export function MainNavigation({ className, ...props }: MainNavigationProps) {
         to="/dashboard"
         className={({ isActive }) =>
           cn(
-            "flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-all hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-slate-50",
-            isActive ? "bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-50" : "text-slate-600 dark:text-slate-400"
+            "sidebar-nav-item",
+            isActive ? "active" : ""
           )
         }
       >
@@ -27,8 +27,8 @@ export function MainNavigation({ className, ...props }: MainNavigationProps) {
         to="/patients"
         className={({ isActive }) =>
           cn(
-            "flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-all hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-slate-50",
-            isActive ? "bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-50" : "text-slate-600 dark:text-slate-400"
+            "sidebar-nav-item",
+            isActive ? "active" : ""
           )
         }
       >
@@ -39,8 +39,8 @@ export function MainNavigation({ className, ...props }: MainNavigationProps) {
         to="/healthcare-api"
         className={({ isActive }) =>
           cn(
-            "flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-all hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-slate-50",
-            isActive ? "bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-50" : "text-slate-600 dark:text-slate-400"
+            "sidebar-nav-item",
+            isActive ? "active" : ""
           )
         }
       >
@@ -51,8 +51,8 @@ export function MainNavigation({ className, ...props }: MainNavigationProps) {
         to="/generate"
         className={({ isActive }) =>
           cn(
-            "flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-all hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-slate-50",
-            isActive ? "bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-50" : "text-slate-600 dark:text-slate-400"
+            "sidebar-nav-item",
+            isActive ? "active" : ""
           )
         }
       >
@@ -63,8 +63,8 @@ export function MainNavigation({ className, ...props }: MainNavigationProps) {
         to="/note-generation"
         className={({ isActive }) =>
           cn(
-            "flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-all hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-slate-50",
-            isActive ? "bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-50" : "text-slate-600 dark:text-slate-400"
+            "sidebar-nav-item",
+            isActive ? "active" : ""
           )
         }
       >
@@ -75,8 +75,8 @@ export function MainNavigation({ className, ...props }: MainNavigationProps) {
         to="/new-patient"
         className={({ isActive }) =>
           cn(
-            "flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-all hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-slate-50",
-            isActive ? "bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-50" : "text-slate-600 dark:text-slate-400"
+            "sidebar-nav-item",
+            isActive ? "active" : ""
           )
         }
       >
@@ -87,8 +87,8 @@ export function MainNavigation({ className, ...props }: MainNavigationProps) {
         to="/history"
         className={({ isActive }) =>
           cn(
-            "flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-all hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-slate-50",
-            isActive ? "bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-50" : "text-slate-600 dark:text-slate-400"
+            "sidebar-nav-item",
+            isActive ? "active" : ""
           )
         }
       >
@@ -100,8 +100,8 @@ export function MainNavigation({ className, ...props }: MainNavigationProps) {
           to="/settings"
           className={({ isActive }) =>
             cn(
-              "flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-all hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-slate-50",
-              isActive ? "bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-50" : "text-slate-600 dark:text-slate-400"
+              "sidebar-nav-item",
+              isActive ? "active" : ""
             )
           }
         >

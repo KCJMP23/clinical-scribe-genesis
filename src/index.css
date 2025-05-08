@@ -34,6 +34,11 @@
     --ring: 240 24% 15%;
  
     --radius: 0.75rem;
+
+    /* Brand colors */
+    --brand-dark-purple: 222 25% 14%;
+    --brand-bright-blue: 195 85% 43%;
+    --brand-sky-blue: 195 83% 57%;
   }
  
   .dark {
@@ -89,6 +94,19 @@
   .frosted-panel {
     @apply bg-background/60 backdrop-blur-xl border border-border rounded-xl shadow-sm p-4;
   }
+  
+  /* Sidebar specific styling */
+  .sidebar-nav-item {
+    @apply flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-all;
+  }
+  
+  .sidebar-nav-item.active {
+    @apply bg-brand-dark-purple text-white;
+  }
+  
+  .sidebar-nav-item:not(.active) {
+    @apply text-slate-600 dark:text-slate-400 hover:bg-brand-dark-purple/10 hover:text-brand-dark-purple dark:hover:bg-slate-800 dark:hover:text-slate-50;
+  }
 }
 
 @layer utilities {
@@ -100,3 +118,4 @@
     scrollbar-width: none;
   }
 }
+

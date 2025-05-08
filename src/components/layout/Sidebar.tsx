@@ -11,11 +11,13 @@ import { SidebarFooterContent } from "./sidebar/SidebarFooter";
 
 export function AppSidebar() {
   return (
-    <Sidebar className="border-r">
+    <Sidebar className="border-r shadow-sm">
       <SidebarHeaderContent />
-      <SidebarContent>
+      <SidebarContent className="px-2">
         <MainNavigation />
+        <div className="h-2"></div>
         <QuickActions />
+        <div className="h-2"></div>
         <RecentNotes />
       </SidebarContent>
       <SidebarFooterContent />
