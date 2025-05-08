@@ -134,6 +134,9 @@ export function DatabaseSeedScript() {
                 recordRichness < 8 ? "Basic" : recordRichness < 15 ? "Standard" : "Comprehensive"
               } patient records
             </p>
+            <p className="text-xs text-muted-foreground">
+              Higher richness may generate up to 250 notes per patient
+            </p>
           </div>
         </div>
         
@@ -168,8 +171,9 @@ export function DatabaseSeedScript() {
               <li>Multiple conditions with appropriate comorbidities</li>
               <li>Medications aligned with diagnoses</li>
               <li>Relevant lab results and imaging studies</li>
-              <li>Complete clinical notes of various types</li>
-              <li>Chronologically realistic medical timelines</li>
+              <li>Up to 250 clinical notes of various types</li>
+              <li>Chronologically realistic, longitudinal medical timelines</li>
+              <li>Care patterns reflecting realistic patient journeys</li>
             </ul>
           </AlertDescription>
         </Alert>

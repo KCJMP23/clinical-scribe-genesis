@@ -54,3 +54,4 @@ verify_jwt = false
 
 [edge_functions.apply-note-learning]
 verify_jwt = false
+

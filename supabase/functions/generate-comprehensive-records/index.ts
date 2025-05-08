@@ -1,1145 +1,846 @@
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 
-const supabaseUrl = Deno.env.get('SUPABASE_URL') || '';
-const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
-const openAIApiKey = Deno.env.get('OPENAI_API_KEY') || '';
-
-const supabase = createClient(supabaseUrl, serviceRoleKey);
-
-// Configure CORS headers for browser clients
+// CORS headers for browser requests
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
-// Define the conditions that commonly co-occur (comorbidities)
-const comorbidities = {
-  'Hypertension': ['Diabetes Mellitus', 'Coronary Artery Disease', 'Hyperlipidemia', 'Chronic Kidney Disease', 'Obesity'],
-  'Diabetes Mellitus': ['Hypertension', 'Diabetic Neuropathy', 'Diabetic Retinopathy', 'Obesity', 'Chronic Kidney Disease'],
-  'Asthma': ['Allergic Rhinitis', 'Eczema', 'GERD', 'Obesity', 'Obstructive Sleep Apnea'],
-  'COPD': ['Hypertension', 'Coronary Artery Disease', 'Lung Cancer', 'Osteoporosis', 'Depression'],
-  'Depression': ['Anxiety', 'Chronic Pain', 'Insomnia', 'Substance Abuse', 'Hypothyroidism'],
-  'Obesity': ['Hypertension', 'Diabetes Mellitus', 'Obstructive Sleep Apnea', 'GERD', 'Osteoarthritis'],
-  'Coronary Artery Disease': ['Hypertension', 'Hyperlipidemia', 'Diabetes Mellitus', 'Heart Failure', 'Peripheral Vascular Disease'],
-  'Heart Failure': ['Hypertension', 'Coronary Artery Disease', 'Atrial Fibrillation', 'Chronic Kidney Disease', 'COPD'],
-  'Chronic Kidney Disease': ['Hypertension', 'Diabetes Mellitus', 'Heart Failure', 'Anemia', 'Secondary Hyperparathyroidism'],
-  'Osteoarthritis': ['Obesity', 'Hypertension', 'Diabetes Mellitus', 'Depression', 'Chronic Pain'],
-  'Stroke': ['Hypertension', 'Atrial Fibrillation', 'Coronary Artery Disease', 'Diabetes Mellitus', 'Hyperlipidemia'],
-  'Cancer': ['Depression', 'Anemia', 'Pain', 'Cachexia', 'Venous Thromboembolism'],
-  'Alzheimer\'s Disease': ['Depression', 'Anxiety', 'Insomnia', 'Hypertension', 'Osteoporosis'],
-  'Parkinson\'s Disease': ['Depression', 'Dementia', 'Constipation', 'Orthostatic Hypotension', 'Sleep Disorders'],
+// Types for better code organization
+type PatientRecord = {
+  id: string;
+  first_name: string;
+  last_name: string;
+  date_of_birth: string;
+  gender: string;
+  mrn: string;
 };
 
-// Define common medications for each condition
-const medicationsForConditions = {
-  'Hypertension': [
-    { name: 'Lisinopril', dosage: '10 mg', frequency: 'daily' },
-    { name: 'Amlodipine', dosage: '5 mg', frequency: 'daily' },
-    { name: 'Losartan', dosage: '50 mg', frequency: 'daily' },
-    { name: 'Hydrochlorothiazide', dosage: '25 mg', frequency: 'daily' },
-    { name: 'Metoprolol', dosage: '50 mg', frequency: 'twice daily' },
-    { name: 'Valsartan', dosage: '80 mg', frequency: 'daily' },
-    { name: 'Diltiazem', dosage: '120 mg', frequency: 'daily' }
-  ],
-  'Diabetes Mellitus': [
-    { name: 'Metformin', dosage: '1000 mg', frequency: 'twice daily' },
-    { name: 'Glipizide', dosage: '5 mg', frequency: 'daily' },
-    { name: 'Insulin Glargine', dosage: '20 units', frequency: 'nightly' },
-    { name: 'Jardiance', dosage: '10 mg', frequency: 'daily' },
-    { name: 'Januvia', dosage: '100 mg', frequency: 'daily' },
-    { name: 'Ozempic', dosage: '0.5 mg', frequency: 'weekly' },
-    { name: 'Trulicity', dosage: '0.75 mg', frequency: 'weekly' }
-  ],
-  'Asthma': [
-    { name: 'Albuterol', dosage: '90 mcg', frequency: '2 puffs as needed' },
-    { name: 'Flovent', dosage: '110 mcg', frequency: '2 puffs twice daily' },
-    { name: 'Montelukast', dosage: '10 mg', frequency: 'daily' },
-    { name: 'Prednisone', dosage: '40 mg', frequency: 'daily for 5 days' },
-    { name: 'Symbicort', dosage: '160/4.5 mcg', frequency: '2 puffs twice daily' },
-    { name: 'Dulera', dosage: '200/5 mcg', frequency: '2 puffs twice daily' }
-  ],
-  'COPD': [
-    { name: 'Spiriva', dosage: '18 mcg', frequency: 'daily' },
-    { name: 'Advair', dosage: '250/50 mcg', frequency: '1 puff twice daily' },
-    { name: 'Albuterol', dosage: '90 mcg', frequency: '2 puffs as needed' },
-    { name: 'Trelegy Ellipta', dosage: '100/62.5/25 mcg', frequency: '1 inhalation daily' },
-    { name: 'Stiolto Respimat', dosage: '2.5/2.5 mcg', frequency: '2 puffs once daily' }
-  ],
-  'Depression': [
-    { name: 'Sertraline', dosage: '50 mg', frequency: 'daily' },
-    { name: 'Escitalopram', dosage: '10 mg', frequency: 'daily' },
-    { name: 'Bupropion', dosage: '150 mg XL', frequency: 'daily' },
-    { name: 'Venlafaxine', dosage: '75 mg', frequency: 'daily' },
-    { name: 'Mirtazapine', dosage: '15 mg', frequency: 'nightly' }
-  ],
-  'Hyperlipidemia': [
-    { name: 'Atorvastatin', dosage: '20 mg', frequency: 'daily' },
-    { name: 'Rosuvastatin', dosage: '10 mg', frequency: 'daily' },
-    { name: 'Simvastatin', dosage: '40 mg', frequency: 'nightly' },
-    { name: 'Ezetimibe', dosage: '10 mg', frequency: 'daily' },
-    { name: 'Fenofibrate', dosage: '145 mg', frequency: 'daily' }
-  ],
-  'Coronary Artery Disease': [
-    { name: 'Aspirin', dosage: '81 mg', frequency: 'daily' },
-    { name: 'Clopidogrel', dosage: '75 mg', frequency: 'daily' },
-    { name: 'Atorvastatin', dosage: '40 mg', frequency: 'daily' },
-    { name: 'Metoprolol', dosage: '25 mg', frequency: 'twice daily' },
-    { name: 'Isosorbide Mononitrate', dosage: '30 mg', frequency: 'daily' }
-  ],
-  'Heart Failure': [
-    { name: 'Furosemide', dosage: '40 mg', frequency: 'daily' },
-    { name: 'Lisinopril', dosage: '10 mg', frequency: 'daily' },
-    { name: 'Metoprolol Succinate', dosage: '25 mg', frequency: 'daily' },
-    { name: 'Spironolactone', dosage: '25 mg', frequency: 'daily' },
-    { name: 'Entresto', dosage: '24/26 mg', frequency: 'twice daily' }
-  ],
-  'Chronic Kidney Disease': [
-    { name: 'Lisinopril', dosage: '5 mg', frequency: 'daily' },
-    { name: 'Calcitriol', dosage: '0.25 mcg', frequency: 'daily' },
-    { name: 'Sevelamer', dosage: '800 mg', frequency: 'with meals' },
-    { name: 'Epoetin Alfa', dosage: '10,000 units', frequency: 'weekly' },
-    { name: 'Ferrous Sulfate', dosage: '325 mg', frequency: 'daily' }
-  ],
-  'Osteoarthritis': [
-    { name: 'Acetaminophen', dosage: '650 mg', frequency: 'every 6 hours as needed' },
-    { name: 'Ibuprofen', dosage: '600 mg', frequency: 'three times daily with food' },
-    { name: 'Meloxicam', dosage: '15 mg', frequency: 'daily' },
-    { name: 'Tramadol', dosage: '50 mg', frequency: 'every 6 hours as needed' },
-    { name: 'Duloxetine', dosage: '30 mg', frequency: 'daily' }
-  ],
-  'Stroke': [
-    { name: 'Aspirin', dosage: '81 mg', frequency: 'daily' },
-    { name: 'Clopidogrel', dosage: '75 mg', frequency: 'daily' },
-    { name: 'Atorvastatin', dosage: '40 mg', frequency: 'daily' },
-    { name: 'Warfarin', dosage: '5 mg', frequency: 'daily' },
-    { name: 'Apixaban', dosage: '5 mg', frequency: 'twice daily' }
-  ],
-  'Obesity': [
-    { name: 'Phentermine', dosage: '37.5 mg', frequency: 'daily' },
-    { name: 'Contrave', dosage: '8/90 mg', frequency: 'twice daily' },
-    { name: 'Wegovy', dosage: '0.25 mg', frequency: 'weekly' },
-    { name: 'Saxenda', dosage: '3 mg', frequency: 'daily' },
-    { name: 'Metformin', dosage: '1000 mg', frequency: 'twice daily' }
-  ]
-};
-
-// Define common lab tests for each condition
-const labTestsForConditions = {
-  'Hypertension': [
-    { name: 'Basic Metabolic Panel', result: 'Within normal limits', reference_range: 'Normal' },
-    { name: 'Lipid Panel', result: 'Total Cholesterol: 190 mg/dL', reference_range: '< 200 mg/dL' },
-    { name: 'Urine Microalbumin', result: '15 mg/L', reference_range: '< 20 mg/L' },
-    { name: 'Serum Creatinine', result: '0.9 mg/dL', reference_range: '0.6-1.2 mg/dL' },
-    { name: 'Uric Acid', result: '6.1 mg/dL', reference_range: '3.5-7.2 mg/dL' }
-  ],
-  'Diabetes Mellitus': [
-    { name: 'Hemoglobin A1C', result: '7.2%', reference_range: '< 5.7%' },
-    { name: 'Fasting Blood Glucose', result: '130 mg/dL', reference_range: '70-100 mg/dL' },
-    { name: 'Lipid Panel', result: 'LDL: 110 mg/dL', reference_range: '< 100 mg/dL' },
-    { name: 'Urine Microalbumin', result: '25 mg/L', reference_range: '< 20 mg/L' },
-    { name: 'C-Peptide', result: '2.1 ng/mL', reference_range: '0.8-3.1 ng/mL' }
-  ],
-  'Asthma': [
-    { name: 'Pulmonary Function Test', result: 'FEV1: 82% predicted', reference_range: '> 80% predicted' },
-    { name: 'Peak Flow', result: '380 L/min', reference_range: '400-600 L/min' },
-    { name: 'CBC', result: 'Eosinophils: 6%', reference_range: '0-5%' },
-    { name: 'Arterial Blood Gas', result: 'pH: 7.40, pO2: 95 mmHg', reference_range: 'pH: 7.35-7.45, pO2: 80-100 mmHg' },
-    { name: 'IgE Level', result: '190 IU/mL', reference_range: '< 100 IU/mL' }
-  ],
-  'COPD': [
-    { name: 'Pulmonary Function Test', result: 'FEV1/FVC: 65%', reference_range: '> 70%' },
-    { name: 'Arterial Blood Gas', result: 'pH: 7.38, pO2: 88 mmHg, pCO2: 44 mmHg', reference_range: 'pH: 7.35-7.45, pO2: 80-100 mmHg, pCO2: 35-45 mmHg' },
-    { name: 'CBC', result: 'Hgb: 14.5 g/dL', reference_range: '12-16 g/dL' },
-    { name: 'Basic Metabolic Panel', result: 'Within normal limits', reference_range: 'Normal' },
-    { name: 'Pulse Oximetry', result: '94% on room air', reference_range: '> 95%' }
-  ],
-  'Depression': [
-    { name: 'TSH', result: '2.1 mIU/L', reference_range: '0.4-4.0 mIU/L' },
-    { name: 'Vitamin D', result: '28 ng/mL', reference_range: '30-80 ng/mL' },
-    { name: 'Complete Blood Count', result: 'Within normal limits', reference_range: 'Normal' },
-    { name: 'Basic Metabolic Panel', result: 'Within normal limits', reference_range: 'Normal' },
-    { name: 'Vitamin B12', result: '450 pg/mL', reference_range: '200-900 pg/mL' }
-  ],
-  'Coronary Artery Disease': [
-    { name: 'Lipid Panel', result: 'LDL: 128 mg/dL', reference_range: '< 100 mg/dL' },
-    { name: 'Troponin I', result: '< 0.01 ng/mL', reference_range: '< 0.04 ng/mL' },
-    { name: 'BNP', result: '75 pg/mL', reference_range: '< 100 pg/mL' },
-    { name: 'CRP', result: '2.1 mg/L', reference_range: '< 3.0 mg/L' },
-    { name: 'HbA1c', result: '5.6%', reference_range: '< 5.7%' }
-  ],
-  'Heart Failure': [
-    { name: 'BNP', result: '450 pg/mL', reference_range: '< 100 pg/mL' },
-    { name: 'Basic Metabolic Panel', result: 'Sodium: 138 mEq/L, K: 4.2 mEq/L', reference_range: 'Na: 135-145 mEq/L, K: 3.5-5.0 mEq/L' },
-    { name: 'CBC', result: 'Within normal limits', reference_range: 'Normal' },
-    { name: 'Liver Function Tests', result: 'Within normal limits', reference_range: 'Normal' },
-    { name: 'Magnesium', result: '1.9 mg/dL', reference_range: '1.7-2.2 mg/dL' }
-  ],
-  'Chronic Kidney Disease': [
-    { name: 'Serum Creatinine', result: '1.8 mg/dL', reference_range: '0.6-1.2 mg/dL' },
-    { name: 'BUN', result: '28 mg/dL', reference_range: '7-20 mg/dL' },
-    { name: 'eGFR', result: '45 mL/min/1.73m²', reference_range: '> 60 mL/min/1.73m²' },
-    { name: 'Parathyroid Hormone', result: '78 pg/mL', reference_range: '10-65 pg/mL' },
-    { name: 'Albumin/Creatinine Ratio', result: '45 mg/g', reference_range: '< 30 mg/g' }
-  ]
-};
-
-// Define common imaging studies for each condition
-const imagingForConditions = {
-  'Hypertension': [
-    { type: 'Chest X-ray', description: 'Normal heart size without evidence of cardiomegaly.' },
-    { type: 'Renal Ultrasound', description: 'Normal kidney size and echogenicity bilaterally. No evidence of renal artery stenosis.' },
-    { type: 'Echocardiogram', description: 'Mild left ventricular hypertrophy. Ejection fraction 55%.' },
-    { type: 'Carotid Ultrasound', description: 'Mild plaque formation without significant stenosis.' }
-  ],
-  'Diabetes Mellitus': [
-    { type: 'Retinal Photography', description: 'Mild non-proliferative diabetic retinopathy in both eyes.' },
-    { type: 'Foot X-ray', description: 'No evidence of osteomyelitis or Charcot arthropathy.' },
-    { type: 'Abdominal Ultrasound', description: 'Mild hepatic steatosis consistent with fatty liver disease.' },
-    { type: 'Renal Ultrasound', description: 'Normal kidney size bilaterally with normal cortical thickness.' }
-  ],
-  'COPD': [
-    { type: 'Chest X-ray', description: 'Hyperinflated lungs with flattened diaphragm. Increased AP diameter.' },
-    { type: 'CT Chest', description: 'Emphysematous changes predominantly in upper lobes. No evidence of mass lesions.' },
-    { type: 'Ventilation/Perfusion Scan', description: 'Heterogeneous ventilation with matched perfusion defects.' },
-    { type: 'Echocardiogram', description: 'Normal left ventricular function. No evidence of pulmonary hypertension.' }
-  ],
-  'Coronary Artery Disease': [
-    { type: 'Echocardiogram', description: 'Ejection fraction 50%. Hypokinesis of inferolateral wall.' },
-    { type: 'Coronary CT Angiogram', description: 'Moderate stenosis (50-70%) in the proximal LAD. Calcifications noted in multiple coronary vessels.' },
-    { type: 'Nuclear Stress Test', description: 'Small reversible perfusion defect in the inferolateral wall, suggesting mild ischemia.' },
-    { type: 'Carotid Ultrasound', description: 'Bilateral carotid plaque with 30% stenosis on the right and 20% on the left.' }
-  ],
-  'Heart Failure': [
-    { type: 'Chest X-ray', description: 'Mild cardiomegaly with signs of pulmonary congestion.' },
-    { type: 'Echocardiogram', description: 'Ejection fraction 35%. Global hypokinesis. Mild mitral regurgitation.' },
-    { type: 'Cardiac MRI', description: 'Dilated left ventricle with reduced systolic function. No evidence of myocardial infarction.' },
-    { type: 'Coronary Angiography', description: 'Non-obstructive coronary artery disease. No lesions >50%.' }
-  ],
-  'Stroke': [
-    { type: 'Brain MRI', description: 'Acute infarct in the left middle cerebral artery territory. No hemorrhagic conversion.' },
-    { type: 'Carotid Ultrasound', description: 'Significant stenosis (70%) in the left carotid artery. Right carotid has mild plaque.' },
-    { type: 'CT Angiography of Head and Neck', description: 'Left M1 segment occlusion. Otherwise patent intracranial and extracranial vessels.' },
-    { type: 'Echocardiogram', description: 'Normal left ventricular function. No intracardiac thrombus.' }
-  ],
-  'Chronic Kidney Disease': [
-    { type: 'Renal Ultrasound', description: 'Bilateral decreased kidney size with increased echogenicity. No hydronephrosis.' },
-    { type: 'Renal Doppler', description: 'Patent renal arteries bilaterally with normal resistive indices.' },
-    { type: 'Abdominal CT', description: 'Atrophic kidneys bilaterally. No evidence of obstruction or mass lesions.' },
-    { type: 'Chest X-ray', description: 'Clear lung fields. Normal cardiomediastinal silhouette.' }
-  ]
-};
-
-// Define common note types and templates
-const noteTypes = [
-  'SOAP Note',
-  'Progress Note',
-  'H&P',
-  'Discharge Summary',
-  'Consultation Note',
-  'Emergency Department Note',
-  'Radiology Report',
-  'Echocardiogram Report',
-  'Pathology Report',
-  'Procedure Note',
-  'Surgical Note',
-  'Neurology Consult',
-  'Cardiology Consult',
-  'Pulmonology Consult',
-  'Pre-op Evaluation'
-];
-
-// Function to generate random date within a range
-function getRandomDate(start: Date, end: Date): Date {
-  return new Date(start.getTime() + Math.random() * (end.getTime() - start.getTime()));
-}
-
-// Function to get a random element from an array
-function getRandomItem<T>(array: T[]): T {
-  return array[Math.floor(Math.random() * array.length)];
-}
-
-// Function to get a random integer between min and max (inclusive)
-function getRandomInt(min: number, max: number): number {
-  return Math.floor(Math.random() * (max - min + 1)) + min;
-}
-
-// Function to generate realistic note content based on patient condition
-function generateRealisticNoteContent(noteType: string, patientInfo: any, conditions: any[]): string {
-  const conditionsList = conditions.map(c => c.name).join(", ");
-  const age = patientInfo.age;
-  const gender = patientInfo.gender === 'M' ? 'male' : 'female';
-  const medications = patientInfo.medications || [];
-  const medicationList = medications.map((med: any) => `${med.name} ${med.dosage} ${med.frequency}`).join(", ");
-  
-  // Basic templates for different note types
-  switch (noteType) {
-    case 'SOAP Note':
-      return `SUBJECTIVE:
-Patient is a ${age}-year-old ${gender} with history of ${conditionsList} presenting for follow-up. ${getRandomItem([
-        "Patient reports feeling generally well since last visit.",
-        "Patient reports some improvement in symptoms since medication adjustment.",
-        "Patient continues to experience occasional symptoms but overall stable.",
-        "Patient notes some worsening of symptoms over the past week."
-      ])}
-
-OBJECTIVE:
-Vitals: BP ${getRandomInt(110, 140)}/${getRandomInt(70, 90)}, HR ${getRandomInt(65, 90)}, RR ${getRandomInt(12, 20)}, Temp ${(getRandomInt(973, 990) / 10).toFixed(1)}°F, SpO2 ${getRandomInt(95, 100)}% on RA
-General: ${getRandomItem([
-        "Alert and oriented x3, in no acute distress",
-        "Well-appearing, cooperative with exam",
-        "Comfortable, answering questions appropriately"
-      ])}
-${getRandomItem([
-        "Cardiovascular: Regular rate and rhythm, normal S1/S2, no murmurs/rubs/gallops",
-        "Respiratory: Clear to auscultation bilaterally, no wheezes or crackles",
-        "Neurological: CN II-XII intact, strength 5/5 in all extremities, sensation intact"
-      ])}
-${getRandomItem([
-        "Abdominal: Soft, non-tender, non-distended, normal bowel sounds",
-        "Musculoskeletal: Full range of motion in all joints, no edema",
-        "Skin: No rashes, lesions, or areas of concern"
-      ])}
-
-ASSESSMENT:
-1. ${conditions[0]?.name || 'Primary diagnosis'}: ${getRandomItem([
-        "Stable on current regimen",
-        "Improved since last visit",
-        "Mild exacerbation",
-        "Well-controlled"
-      ])}
-${conditions[1] ? `2. ${conditions[1].name}: ${getRandomItem([
-        "Stable on current regimen",
-        "Improved since last visit",
-        "Mild exacerbation",
-        "Well-controlled"
-      ])}` : ''}
-${conditions[2] ? `3. ${conditions[2].name}: ${getRandomItem([
-        "Stable on current regimen",
-        "Improved since last visit",
-        "Mild exacerbation",
-        "Well-controlled"
-      ])}` : ''}
-
-PLAN:
-1. Continue ${medicationList || "current medications"}
-2. ${getRandomItem([
-        "Follow up in 3 months",
-        "Obtain labs prior to next visit",
-        "Referral to specialist for further evaluation",
-        "Lifestyle modifications discussed"
-      ])}
-3. ${getRandomItem([
-        "Patient educated on disease management",
-        "Reviewed warning signs requiring immediate attention",
-        "Encouraged medication compliance",
-        "Discussed importance of diet and exercise"
-      ])}`;
-
-    case 'Progress Note':
-      return `Progress Note
-
-Subjective: 
-Patient is a ${age}-year-old ${gender} with past medical history significant for ${conditionsList} seen today for follow up. ${getRandomItem([
-        "Patient reports adherence to medication regimen.",
-        "Patient notes some improvement in symptoms.",
-        "Patient reports occasional breakthrough symptoms.",
-        "Patient missed some medication doses due to side effects."
-      ])}
-
-Objective:
-Vital signs stable with BP ${getRandomInt(110, 140)}/${getRandomInt(70, 90)}, pulse ${getRandomInt(65, 90)}, temperature ${(getRandomInt(973, 990) / 10).toFixed(1)}°F
-Physical exam ${getRandomItem([
-        "unchanged from previous visit",
-        "shows mild improvement",
-        "reveals no acute findings",
-        "notable for minimal changes"
-      ])}
-
-Assessment:
-${conditions.map((condition, i) => `${i+1}. ${condition.name}: ${getRandomItem([
-        "Stable",
-        "Improved",
-        "Adequately controlled",
-        "Requires closer monitoring"
-      ])}`).join('\n')}
-
-Plan:
-1. Continue ${medicationList || "current medications"}
-2. ${getRandomItem([
-        "Follow up in 3 months",
-        "Obtain repeat labs in 2 weeks",
-        "Consider adjustment of medication if symptoms persist",
-        "Referral to specialist"
-      ])}
-3. Reinforce importance of ${getRandomItem([
-        "medication adherence",
-        "dietary modifications",
-        "regular exercise",
-        "monitoring symptoms"
-      ])}`;
-
-    case 'H&P':
-      return `History & Physical
-
-Chief Complaint: "${getRandomItem([
-        "Follow-up for chronic conditions",
-        "Annual physical exam",
-        "Evaluation of new symptoms",
-        "Medication review"
-      ])}"
-
-HPI: Patient is a ${age}-year-old ${gender} with past medical history of ${conditionsList} presenting for ${getRandomItem([
-        "routine follow-up",
-        "evaluation after recent hospitalization",
-        "annual check-up",
-        "management of chronic conditions"
-      ])}. ${getRandomItem([
-        "No acute concerns today.",
-        "Reports generally feeling well.",
-        "Has had stable symptoms over past several months.",
-        "Notes gradual improvement with current regimen."
-      ])}
-
-Past Medical History: ${conditionsList}
-
-Medications: ${medicationList || "None"}
-
-Allergies: ${getRandomItem(["NKDA", "Penicillin (rash)", "Sulfa (hives)", "Latex (rash)"])}
-
-Social History: ${getRandomItem([
-        "Never smoker, occasional alcohol use",
-        "Former smoker, quit 10 years ago, social alcohol use",
-        "No tobacco, alcohol, or illicit drug use",
-        "Current smoker (1/2 pack per day), rare alcohol use"
-      ])}
-
-Family History: ${getRandomItem([
-        "Father with hypertension, mother with diabetes",
-        "No significant family history of cardiovascular disease",
-        "Sister with breast cancer, father with colon cancer",
-        "Family history noncontributory"
-      ])}
-
-Review of Systems:
-General: ${getRandomItem(["No fever, weight loss, or fatigue", "Reports occasional fatigue", "Denies recent changes in weight or appetite"])}
-Cardiovascular: ${getRandomItem(["Denies chest pain, palpitations, or edema", "Occasional palpitations", "No chest pain or pressure"])}
-Respiratory: ${getRandomItem(["No shortness of breath or cough", "Occasional dry cough", "No dyspnea on exertion"])}
-Gastrointestinal: ${getRandomItem(["No abdominal pain, nausea, or changes in bowel habits", "Occasional heartburn", "Regular bowel movements"])}
-Other systems reviewed and negative.
-
-Physical Examination:
-Vitals: BP ${getRandomInt(110, 140)}/${getRandomInt(70, 90)}, HR ${getRandomInt(65, 90)}, RR ${getRandomInt(12, 20)}, Temp ${(getRandomInt(973, 990) / 10).toFixed(1)}°F, SpO2 ${getRandomInt(95, 100)}% on RA
-General: ${getRandomItem(["Alert and oriented, well-appearing", "No acute distress", "Well-nourished and well-developed"])}
-HEENT: ${getRandomItem(["Normocephalic, atraumatic", "Pupils equal, round, and reactive to light", "Oropharynx clear"])}
-Cardiovascular: ${getRandomItem(["Regular rate and rhythm", "No murmurs, gallops, or rubs", "Normal S1, S2"])}
-Respiratory: ${getRandomItem(["Clear to auscultation bilaterally", "No wheezes, rales, or rhonchi", "Good air entry"])}
-Abdominal: ${getRandomItem(["Soft, non-tender, non-distended", "Normoactive bowel sounds", "No hepatosplenomegaly"])}
-Extremities: ${getRandomItem(["No edema or cyanosis", "Pulses 2+ throughout", "No clubbing or cyanosis"])}
-Neurological: ${getRandomItem(["Alert and oriented x3", "CN II-XII intact", "Motor and sensory intact"])}
-
-Assessment/Plan:
-${conditions.map((condition, i) => `${i+1}. ${condition.name}: ${getRandomItem([
-        "Continue current management",
-        "Adjust medication regimen",
-        "Order additional testing",
-        "Refer to specialist"
-      ])}`).join('\n')}
-
-Follow-up in ${getRandomInt(1, 6)} months.`;
-
-    case 'Consultation Note':
-      return `Consultation Note
-
-Reason for Consultation: Evaluation and management recommendations for ${getRandomItem(conditions).name}
-
-History of Present Illness:
-${age}-year-old ${gender} with history of ${conditionsList} referred for ${getRandomItem([
-        "specialized management",
-        "further evaluation",
-        "treatment recommendations",
-        "preoperative assessment"
-      ])}. ${getRandomItem([
-        "Patient reports gradual onset of symptoms over past several months.",
-        "Recent exacerbation of chronic condition prompted referral.",
-        "Primary care provider noted worsening trends in lab values.",
-        "Patient has failed first-line therapy."
-      ])}
-
-Past Medical History: ${conditionsList}
-
-Medications: ${medicationList || "None"}
-
-Allergies: ${getRandomItem(["NKDA", "Penicillin (rash)", "Sulfa (hives)", "Contrast dye (anaphylaxis)"])}
-
-Physical Examination:
-Vital signs stable. ${getRandomItem([
-        "Examination focused on cardiovascular system.",
-        "Detailed neurological examination performed.",
-        "Comprehensive respiratory assessment conducted.",
-        "Thorough musculoskeletal evaluation completed."
-      ])} ${getRandomItem([
-        "No acute findings on examination.",
-        "Physical exam consistent with provided history.",
-        "Examination reveals findings typical for condition.",
-        "Several pertinent positive findings noted and documented below."
-      ])}
-
-Assessment:
-After careful review of the history, physical examination, and available records, assessment is as follows:
-${conditions.map((condition, i) => `${i+1}. ${condition.name}: ${getRandomItem([
-        "Appears adequately controlled on current regimen",
-        "Suboptimally managed with current approach",
-        "Recent exacerbation likely due to identified triggers",
-        "Stable but would benefit from medication adjustment"
-      ])}`).join('\n')}
-
-Recommendations:
-1. ${getRandomItem([
-        "Adjust medication regimen as detailed below",
-        "Continue current medications with close monitoring",
-        "Add additional agent to optimize management",
-        "Taper and discontinue ineffective medications"
-      ])}
-2. ${getRandomItem([
-        "Additional diagnostic testing recommended",
-        "Follow-up imaging to monitor response",
-        "Laboratory monitoring to assess therapeutic effect",
-        "Functional testing to evaluate capacity"
-      ])}
-3. ${getRandomItem([
-        "Follow-up in 4 weeks to assess response",
-        "Return to referring physician with above recommendations",
-        "Schedule for procedure as outlined",
-        "Enroll in specialized education program"
-      ])}
-
-Thank you for the opportunity to participate in the care of this patient.`;
-
-    case 'Discharge Summary':
-      return `Discharge Summary
-
-Date of Admission: ${new Date(Date.now() - getRandomInt(3, 14) * 24 * 60 * 60 * 1000).toISOString().split('T')[0]}
-Date of Discharge: ${new Date().toISOString().split('T')[0]}
-
-Admission Diagnosis:
-1. ${getRandomItem([
-        "Acute exacerbation of " + (conditions[0]?.name || "chronic condition"),
-        "Uncontrolled " + (conditions[0]?.name || "primary diagnosis"),
-        "Suspected " + (conditions[0]?.name || "acute condition"),
-        "Symptomatic " + (conditions[0]?.name || "underlying condition")
-      ])}
-2. ${conditions[1]?.name || "Secondary diagnosis"}
-
-Discharge Diagnosis:
-1. ${conditions[0]?.name || "Primary diagnosis"}
-2. ${conditions[1]?.name || "Secondary diagnosis"}
-${conditions[2] ? "3. " + conditions[2].name : ""}
-
-Hospital Course:
-Patient is a ${age}-year-old ${gender} with history of ${conditionsList} who was admitted for ${getRandomItem([
-        "acute exacerbation of chronic condition",
-        "diagnostic evaluation",
-        "management of acute symptoms",
-        "stabilization and treatment"
-      ])}. ${getRandomItem([
-        "Initial treatment included IV medications and supportive care.",
-        "Diagnostic workup was performed including laboratory tests and imaging.",
-        "Consultation with specialists was obtained for management recommendations.",
-        "Patient required intensive monitoring during initial hospital phase."
-      ])} ${getRandomItem([
-        "Patient showed gradual improvement with instituted measures.",
-        "Response to therapy was noted by hospital day 2.",
-        "Clinical status stabilized after adjustment of medications.",
-        "Symptoms resolved with appropriate intervention."
-      ])}
-
-Procedures Performed:
-${getRandomItem([
-        "None",
-        "Echocardiogram",
-        "Chest radiography",
-        "CT scan",
-        "Diagnostic paracentesis",
-        "Bronchoscopy"
-      ])}
-
-Consultations:
-${getRandomItem([
-        "Cardiology",
-        "Pulmonology",
-        "Infectious Disease",
-        "Nephrology",
-        "None"
-      ])}
-
-Discharge Medications:
-${medicationList || "Medications unchanged from admission"}
-
-Condition at Discharge: ${getRandomItem([
-        "Stable",
-        "Improved",
-        "Significantly improved from admission",
-        "Stable but requires close follow-up"
-      ])}
-
-Discharge Instructions:
-1. Follow up with primary care provider in 1-2 weeks
-2. Resume regular diet
-3. Activity as tolerated
-4. Continue prescribed medications as directed
-5. Return to emergency department for ${getRandomItem([
-        "fever greater than 101°F",
-        "worsening shortness of breath",
-        "chest pain",
-        "new or worsening symptoms"
-      ])}
-
-Follow-up Appointments:
-1. Primary Care: Within 1-2 weeks
-${getRandomItem([
-        "2. Cardiology: In 2 weeks",
-        "2. Pulmonology: In 3 weeks",
-        "2. Endocrinology: In 4 weeks",
-        ""
-      ])}`;
-
-    default:
-      return `Clinical Note: ${noteType}
-
-Patient: ${age}-year-old ${gender} with history of ${conditionsList}
-
-Subjective: Patient presents for evaluation of ${getRandomItem(conditions).name}. ${getRandomItem([
-        "Reports stable symptoms on current regimen.",
-        "Notes gradual improvement since last visit.",
-        "Describes occasional breakthrough symptoms.",
-        "Expresses concerns about medication side effects."
-      ])}
-
-Objective: Physical examination reveals ${getRandomItem([
-        "stable findings compared to prior visits",
-        "improvement in previously noted abnormalities",
-        "expected findings consistent with diagnosis",
-        "no acute changes"
-      ])}.
-
-Assessment: ${getRandomItem([
-        "Condition appears stable on current management plan.",
-        "Patient showing improvement with current therapeutic approach.",
-        "Findings consistent with well-controlled chronic condition.",
-        "Some concerns about optimal control of symptoms."
-      ])}
-
-Plan: ${getRandomItem([
-        "Continue current medications without changes.",
-        "Minor adjustment to medication dosing as noted below.",
-        "Additional diagnostic testing to be scheduled.",
-        "Follow-up visit in 3 months to reassess."
-      ])}`;
-  }
-}
-
-// Function to generate notes for a patient based on their conditions
-async function generatePatientNotes(patientId: string, conditions: any[], patientInfo: any, dataPreference: string = 'full', richness: number = 10): Promise<any[]> {
-  // Generate a random number of notes based on record richness (1-20)
-  const minNotes = Math.max(1, Math.floor(richness / 3));
-  const maxNotes = Math.min(20, richness * 2);
-  const noteCount = getRandomInt(minNotes, maxNotes);
-  const notes = [];
-  
-  // If we have the OpenAI API key and AI generation is requested, use it for some notes
-  const useAI = (!!openAIApiKey) && (dataPreference === 'ai' || dataPreference === 'full');
-  
-  // Get the current date
-  const now = new Date();
-  
-  // Sort note dates from newest to oldest, spread across last 2 years
-  const noteDates = [];
-  const twoYearsAgo = new Date(now);
-  twoYearsAgo.setFullYear(now.getFullYear() - 2);
-  
-  for (let i = 0; i < noteCount; i++) {
-    // Spread dates across the two year period
-    const segment = (now.getTime() - twoYearsAgo.getTime()) / noteCount;
-    const randomOffset = Math.random() * segment;
-    const noteDate = new Date(twoYearsAgo.getTime() + (segment * i) + randomOffset);
-    noteDates.push(noteDate);
-  }
-  
-  // Sort dates from newest to oldest
-  noteDates.sort((a, b) => b.getTime() - a.getTime());
-  
-  // Determine what proportion of notes should use AI vs templates based on richness
-  // Higher richness = more AI-generated notes for better quality
-  const aiProportion = richness / 25; // 0.04 to 1.0
-  
-  for (let i = 0; i < noteCount; i++) {
-    // Choose note type with some bias toward common types
-    const noteType = i % 3 === 0 ? 'SOAP Note' : 
-                    i % 5 === 0 ? 'H&P' : 
-                    i % 7 === 0 ? 'Consultation Note' :
-                    i % 11 === 0 ? 'Discharge Summary' :
-                    getRandomItem(noteTypes);
-    
-    const noteDate = noteDates[i].toISOString().split('T')[0];
-    
-    let noteTitle = `${noteType} - ${noteDate}`;
-    if (noteType === 'Progress Note') {
-      noteTitle = `Follow-up ${noteType} - ${noteDate}`;
-    } else if (noteType === 'Consultation Note') {
-      const specialties = ['Cardiology', 'Neurology', 'Endocrinology', 'Orthopedics', 'Pulmonology'];
-      noteTitle = `${getRandomItem(specialties)} ${noteType} - ${noteDate}`;
-    }
-    
-    let noteContent = '';
-    
-    // Determine whether to use AI or template for this note
-    const useAIForThisNote = useAI && (Math.random() < aiProportion || i === 0); // Always use AI for at least the first note if enabled
-    
-    if (useAIForThisNote) {
-      try {
-        // Use OpenAI to generate a realistic clinical note
-        const conditionNames = conditions.map(c => c.name).join(', ');
-        
-        const prompt = `Generate a realistic ${noteType} for a ${patientInfo.age}-year-old ${patientInfo.gender === 'M' ? 'male' : 'female'} patient with the following conditions: ${conditionNames}. 
-        The note should be dated ${noteDate} and include appropriate medical terminology, abbreviations, and structure for this type of note.
-        Use a clinical style with appropriate medical jargon, abbreviations (like pt for patient, c/o for complains of), and measurement shorthand.`;
-        
-        const response = await fetch('https://api.openai.com/v1/chat/completions', {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${openAIApiKey}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            model: 'gpt-4o-mini',
-            messages: [
-              { role: 'system', content: 'You are a medical professional writing clinical notes. Write in the style of real clinical documentation with appropriate medical terminology, abbreviations, and structure.' },
-              { role: 'user', content: prompt }
-            ],
-            temperature: 0.7
-          })
-        });
-        
-        const data = await response.json();
-        if (data.choices && data.choices[0] && data.choices[0].message) {
-          noteContent = data.choices[0].message.content;
-        } else {
-          throw new Error('No content returned from OpenAI');
-        }
-      } catch (error) {
-        console.error('Error generating note with AI:', error);
-        noteContent = generateRealisticNoteContent(noteType, patientInfo, conditions);
-      }
-    } else {
-      // Use template generation
-      noteContent = generateRealisticNoteContent(noteType, patientInfo, conditions);
-    }
-    
-    // Create the note object
-    const note = {
-      patient_id: patientId,
-      type: noteType,
-      title: noteTitle,
-      content: noteContent,
-      created_at: noteDates[i].toISOString(),
-      updated_at: noteDates[i].toISOString()
-    };
-    
-    notes.push(note);
-  }
-  
-  return notes;
-}
-
-// Function to enhance patient record with additional data
-async function enhancePatientRecord(patientId: string, recordRichness: number = 10, dataSource: string = 'full') {
-  try {
-    // First, fetch the existing patient data
-    const { data: patient, error: patientError } = await supabase
-      .from('patients')
-      .select('*')
-      .eq('id', patientId)
-      .single();
-      
-    if (patientError) throw patientError;
-    
-    if (!patient) {
-      throw new Error(`Patient with ID ${patientId} not found`);
-    }
-    
-    // Calculate patient age
-    const birthDate = new Date(patient.date_of_birth);
-    const today = new Date();
-    let age = today.getFullYear() - birthDate.getFullYear();
-    const monthDiff = today.getMonth() - birthDate.getMonth();
-    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
-      age--;
-    }
-    
-    const patientInfo = {
-      name: `${patient.first_name} ${patient.last_name}`,
-      age: age,
-      gender: patient.gender,
-      dob: patient.date_of_birth
-    };
-    
-    // Fetch existing conditions
-    const { data: existingConditions, error: conditionError } = await supabase
-      .from('conditions')
-      .select('*')
-      .eq('patient_id', patientId);
-      
-    if (conditionError) throw conditionError;
-    
-    // Determine primary conditions - use existing ones or create new ones
-    let primaryConditions = existingConditions || [];
-    
-    // Scale the number of conditions based on record richness (1-25 scale)
-    // Higher richness = more conditions
-    const maxPrimaryConditions = Math.max(1, Math.min(4, Math.floor(recordRichness / 5)));
-    
-    if (primaryConditions.length === 0) {
-      // No existing conditions, create primary conditions
-      const possiblePrimaryConditions = Object.keys(comorbidities);
-      const numPrimaryConditions = getRandomInt(1, maxPrimaryConditions);
-      
-      for (let i = 0; i < numPrimaryConditions; i++) {
-        const conditionName = possiblePrimaryConditions[i % possiblePrimaryConditions.length];
-        
-        // Add primary condition
-        const startDate = getRandomDate(new Date(today.getFullYear() - 5, 0, 1), today);
-        
-        primaryConditions.push({
-          patient_id: patientId,
-          name: conditionName,
-          status: Math.random() > 0.2 ? 'active' : 'resolved',
-          onset_date: startDate.toISOString().split('T')[0],
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString()
-        });
-      }
-      
-      // Insert primary conditions
-      const { error: insertError } = await supabase
-        .from('conditions')
-        .insert(primaryConditions);
-        
-      if (insertError) throw insertError;
-    }
-    
-    // Add comorbidities for primary conditions
-    // Scale the number of comorbidities based on record richness
-    const maxComorbidityCount = Math.max(1, Math.min(8, Math.floor(recordRichness / 3)));
-    const comorbidityCount = getRandomInt(Math.max(1, maxComorbidityCount - 2), maxComorbidityCount);
-    
-    const comorbidityConditions = [];
-    const addedConditions = new Set(primaryConditions.map(c => c.name));
-    
-    for (const primaryCondition of primaryConditions) {
-      if (comorbidities[primaryCondition.name]) {
-        const possibleComorbidities = comorbidities[primaryCondition.name];
-        
-        for (const comorbidity of possibleComorbidities) {
-          // Skip if we've already added this condition or if we've reached our limit
-          if (addedConditions.has(comorbidity) || comorbidityConditions.length >= comorbidityCount) {
-            continue;
-          }
-          
-          // Add comorbidity with a random onset date after the primary condition
-          const primaryOnsetDate = new Date(primaryCondition.onset_date);
-          const comorbidityOnsetDate = getRandomDate(primaryOnsetDate, today);
-          
-          comorbidityConditions.push({
-            patient_id: patientId,
-            name: comorbidity,
-            status: Math.random() > 0.3 ? 'active' : 'resolved',
-            onset_date: comorbidityOnsetDate.toISOString().split('T')[0],
-            created_at: new Date().toISOString(),
-            updated_at: new Date().toISOString()
-          });
-          
-          addedConditions.add(comorbidity);
-          
-          // Break if we've added enough comorbidities
-          if (comorbidityConditions.length >= comorbidityCount) {
-            break;
-          }
-        }
-      }
-    }
-    
-    // Insert comorbidity conditions if any
-    if (comorbidityConditions.length > 0) {
-      const { error: comorbidityError } = await supabase
-        .from('conditions')
-        .insert(comorbidityConditions);
-        
-      if (comorbidityError) throw comorbidityError;
-    }
-    
-    // Combine primary and comorbidity conditions for further processing
-    const allConditions = [...primaryConditions, ...comorbidityConditions];
-    
-    // Generate medications for conditions (scaled by richness)
-    // Higher richness = more medications per condition
-    const maxMedsPerCondition = Math.max(1, Math.min(3, Math.ceil(recordRichness / 8)));
-    
-    const medications = [];
-    const addedMedications = new Set();
-    
-    for (const condition of allConditions) {
-      if (medicationsForConditions[condition.name]) {
-        const possibleMeds = medicationsForConditions[condition.name];
-        const medCount = getRandomInt(1, Math.min(maxMedsPerCondition, possibleMeds.length));
-        
-        for (let i = 0; i < medCount; i++) {
-          const med = possibleMeds[i % possibleMeds.length];
-          
-          // Skip if we've already added this medication
-          if (addedMedications.has(med.name)) {
-            continue;
-          }
-          
-          // Generate a start date after the condition onset
-          const conditionOnsetDate = new Date(condition.onset_date);
-          const medStartDate = getRandomDate(conditionOnsetDate, today);
-          
-          // Determine if the medication is active or inactive
-          const isActive = Math.random() > 0.3;
-          
-          // If inactive, generate an end date between start date and today
-          let endDate = null;
-          if (!isActive) {
-            endDate = getRandomDate(medStartDate, today).toISOString().split('T')[0];
-          }
-          
-          medications.push({
-            patient_id: patientId,
-            name: med.name,
-            dosage: med.dosage,
-            frequency: med.frequency,
-            start_date: medStartDate.toISOString().split('T')[0],
-            end_date: endDate,
-            active: isActive,
-            created_at: new Date().toISOString(),
-            updated_at: new Date().toISOString()
-          });
-          
-          addedMedications.add(med.name);
-        }
-      }
-    }
-    
-    // Insert medications
-    if (medications.length > 0) {
-      const { error: medicationError } = await supabase
-        .from('medications')
-        .insert(medications);
-        
-      if (medicationError) throw medicationError;
-    }
-    
-    // Generate lab tests for conditions (scaled by richness)
-    // Higher richness = more labs
-    const maxLabsTotal = Math.max(2, Math.min(15, recordRichness));
-    
-    const labTests = [];
-    const addedLabs = new Set();
-    
-    // Generate labs per condition
-    for (const condition of allConditions) {
-      if (labTestsForConditions[condition.name]) {
-        const possibleLabs = labTestsForConditions[condition.name];
-        const labCount = getRandomInt(1, Math.min(3, possibleLabs.length));
-        
-        for (let i = 0; i < labCount; i++) {
-          const lab = possibleLabs[i % possibleLabs.length];
-          
-          // Skip if we've already added this lab test or reached max labs
-          if (addedLabs.has(lab.name) || labTests.length >= maxLabsTotal) {
-            continue;
-          }
-          
-          // Generate a test date after the condition onset
-          const conditionOnsetDate = new Date(condition.onset_date);
-          const testDate = getRandomDate(conditionOnsetDate, today);
-          
-          labTests.push({
-            patient_id: patientId,
-            test_name: lab.name,
-            result: lab.result,
-            reference_range: lab.reference_range,
-            test_date: testDate.toISOString().split('T')[0],
-            created_at: new Date().toISOString(),
-            updated_at: new Date().toISOString()
-          });
-          
-          addedLabs.add(lab.name);
-          
-          // Break if we've added enough labs total
-          if (labTests.length >= maxLabsTotal) {
-            break;
-          }
-        }
-      }
-    }
-    
-    // Insert lab tests
-    if (labTests.length > 0) {
-      const { error: labError } = await supabase
-        .from('labs')
-        .insert(labTests);
-        
-      if (labError) throw labError;
-    }
-    
-    // Generate imaging studies for conditions (scaled by richness)
-    // Higher richness = more imaging
-    const maxImagingTotal = Math.max(1, Math.min(8, Math.floor(recordRichness / 3)));
-    
-    const imagingStudies = [];
-    const addedImaging = new Set();
-    
-    for (const condition of allConditions) {
-      if (imagingForConditions[condition.name]) {
-        const possibleImaging = imagingForConditions[condition.name];
-        const imagingCount = getRandomInt(1, Math.min(2, possibleImaging.length));
-        
-        for (let i = 0; i < imagingCount; i++) {
-          const imaging = possibleImaging[i % possibleImaging.length];
-          
-          // Skip if we've already added this imaging study or reached max
-          if (addedImaging.has(imaging.type) || imagingStudies.length >= maxImagingTotal) {
-            continue;
-          }
-          
-          // Generate a performed date after the condition onset
-          const conditionOnsetDate = new Date(condition.onset_date);
-          const performedDate = getRandomDate(conditionOnsetDate, today);
-          
-          imagingStudies.push({
-            patient_id: patientId,
-            type: imaging.type,
-            description: imaging.description,
-            image_url: null, // No actual image
-            performed_date: performedDate.toISOString().split('T')[0],
-            created_at: new Date().toISOString(),
-            updated_at: new Date().toISOString()
-          });
-          
-          addedImaging.add(imaging.type);
-          
-          // Break if we've added enough imaging studies total
-          if (imagingStudies.length >= maxImagingTotal) {
-            break;
-          }
-        }
-      }
-    }
-    
-    // Insert imaging studies
-    if (imagingStudies.length > 0) {
-      const { error: imagingError } = await supabase
-        .from('imaging')
-        .insert(imagingStudies);
-        
-      if (imagingError) throw imagingError;
-    }
-    
-    // Update patient info with medications for note generation
-    patientInfo.medications = medications;
-    
-    // Generate clinical notes
-    const notes = await generatePatientNotes(patientId, [...primaryConditions, ...comorbidityConditions], patientInfo, dataSource, recordRichness);
-    
-    // Insert notes
-    if (notes.length > 0) {
-      const { error: noteError } = await supabase
-        .from('medical_notes')
-        .insert(notes);
-        
-      if (noteError) throw noteError;
-    }
-    
-    return {
-      patientId,
-      addedData: {
-        conditions: primaryConditions.length + comorbidityConditions.length,
-        medications: medications.length,
-        labs: labTests.length,
-        imaging: imagingStudies.length,
-        notes: notes.length
-      }
-    };
-    
-  } catch (error) {
-    console.error(`Error enhancing patient record ${patientId}:`, error);
-    throw error;
-  }
-}
-
-// Main function to handle API requests
-serve(async (req) => {
+serve(async (req: Request) => {
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
-  
+
   try {
-    const { patientIds, recordRichness = 10, dataSource = 'full' } = await req.json();
-    
-    if (!patientIds || !Array.isArray(patientIds) || patientIds.length === 0) {
-      throw new Error('Invalid or missing patientIds array');
-    }
-    
-    // Validate and normalize parameters
-    const normalizedRichness = Math.max(1, Math.min(25, recordRichness));
-    const validDataSource = ['full', 'templates', 'ai'].includes(dataSource) ? dataSource : 'full';
-    
-    const results = [];
-    const errors = [];
-    
-    console.log(`Enhancing ${patientIds.length} patient records with richness level ${normalizedRichness} using data source: ${validDataSource}`);
-    
-    // Process each patient
-    for (const patientId of patientIds) {
-      try {
-        const result = await enhancePatientRecord(patientId, normalizedRichness, validDataSource);
-        results.push(result);
-        console.log(`Enhanced record for patient ${patientId}`);
-      } catch (error) {
-        console.error(`Error processing patient ${patientId}:`, error);
-        errors.push({
-          patientId,
-          error: error.message || 'Unknown error'
-        });
+    // Create a Supabase client
+    const supabaseClient = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+      {
+        global: { headers: { Authorization: req.headers.get("Authorization")! } },
+        auth: { persistSession: false },
       }
-    }
-    
-    return new Response(
-      JSON.stringify({
-        success: true,
-        results,
-        errors,
-        message: `Enhanced ${results.length} patient records with richness level ${normalizedRichness}. ${errors.length} errors occurred.`
-      }),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' }}
     );
-    
-  } catch (error) {
-    console.error('Error in generate-comprehensive-records function:', error);
-    
-    return new Response(
-      JSON.stringify({
-        success: false,
-        error: error.message || 'An unknown error occurred'
-      }),
-      { 
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+
+    // Parse request body
+    const { patientIds, recordRichness = 10, dataSource = 'full' } = await req.json();
+
+    if (!patientIds || !Array.isArray(patientIds) || patientIds.length === 0) {
+      return new Response(
+        JSON.stringify({ error: "Missing or invalid patientIds parameter" }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 400 }
+      );
+    }
+
+    // Process each patient
+    const results = [];
+    for (const patientId of patientIds) {
+      console.log(`Enhancing records for patient ID: ${patientId}`);
+      
+      // Fetch patient data
+      const { data: patientData, error: patientError } = await supabaseClient
+        .from("patients")
+        .select("*")
+        .eq("id", patientId)
+        .single();
+
+      if (patientError || !patientData) {
+        console.error(`Error fetching patient data: ${patientError?.message || "Patient not found"}`);
+        results.push({
+          patientId,
+          success: false,
+          error: patientError?.message || "Patient not found"
+        });
+        continue;
       }
+
+      // Generate enhanced patient records
+      const enhancedData = await generateEnhancedRecords(supabaseClient, patientData, recordRichness, dataSource);
+      
+      results.push({
+        patientId,
+        success: true,
+        patientName: `${patientData.first_name} ${patientData.last_name}`,
+        addedData: enhancedData
+      });
+    }
+
+    return new Response(
+      JSON.stringify({ results }),
+      { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
+  } catch (error) {
+    console.error("Error in comprehensive record generation:", error);
+    return new Response(
+      JSON.stringify({ error: error.message }),
+      { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 500 }
     );
   }
 });
+
+/**
+ * Generate comprehensive patient records
+ */
+async function generateEnhancedRecords(
+  supabase: any,
+  patient: PatientRecord,
+  recordRichness: number,
+  dataSource: string
+): Promise<any> {
+  const patientId = patient.id;
+  const patientName = `${patient.first_name} ${patient.last_name}`;
+  const patientDOB = new Date(patient.date_of_birth);
+  const patientGender = patient.gender;
+  const patientAge = Math.floor((new Date().getTime() - patientDOB.getTime()) / (365.25 * 24 * 60 * 60 * 1000));
+
+  console.log(`Generating enhanced records for ${patientName}, Age: ${patientAge}, Gender: ${patientGender}`);
+  
+  // Track what we add to the patient record
+  const addedData = {
+    conditions: 0,
+    medications: 0,
+    labs: 0,
+    imaging: 0,
+    notes: 0
+  };
+
+  // Calculate the number of items to generate based on richness setting and add randomness
+  // recordRichness is 1-25 scale that user selected
+  // Scale from 1-25 to different ranges for different record types
+  const getRandomAmount = (baseMin: number, baseMax: number, ageMultiplier = 0.05) => {
+    // Age factor: older patients tend to have more medical records
+    const ageFactor = Math.min(1.5, Math.max(0.5, patientAge * ageMultiplier / 10));
+    
+    // Richness factor: converts 1-25 scale to 0.2-2.5 multiplier
+    const richnessFactor = recordRichness / 10;
+    
+    // Calculate adjusted range
+    const adjustedMin = Math.ceil(baseMin * richnessFactor * ageFactor);
+    const adjustedMax = Math.ceil(baseMax * richnessFactor * ageFactor);
+    
+    // Return random number in range
+    return Math.floor(Math.random() * (adjustedMax - adjustedMin + 1)) + adjustedMin;
+  };
+
+  // Get the number of conditions, medications, labs, imaging studies, and notes to generate
+  const conditionsCount = getRandomAmount(1, 8, 0.08); // More conditions for older patients
+  const medicationsCount = getRandomAmount(2, 10, 0.07);
+  const labsCount = getRandomAmount(3, 15, 0.06);
+  const imagingCount = getRandomAmount(1, 5, 0.04);
+  // Increased maximum notes to 250, but ensuring a reasonable distribution
+  // based on richness factor and patient age
+  const notesCount = Math.min(250, getRandomAmount(5, 40 * (recordRichness / 10), 0.1));
+
+  console.log(`Planning to generate: ${conditionsCount} conditions, ${medicationsCount} medications, ${labsCount} labs, ${imagingCount} imaging studies, ${notesCount} notes`);
+
+  // Generate conditions based on patient demographics
+  await generateConditions(supabase, patient, conditionsCount, dataSource);
+  addedData.conditions = conditionsCount;
+
+  // Generate medications based on conditions
+  await generateMedications(supabase, patient, medicationsCount, dataSource);
+  addedData.medications = medicationsCount;
+
+  // Generate lab results
+  await generateLabs(supabase, patient, labsCount, dataSource);
+  addedData.labs = labsCount;
+
+  // Generate imaging studies
+  await generateImaging(supabase, patient, imagingCount, dataSource);
+  addedData.imaging = imagingCount;
+
+  // Generate clinical notes - now with enhanced realism and longitudinal aspect
+  await generateNotes(supabase, patient, notesCount, dataSource);
+  addedData.notes = notesCount;
+
+  return addedData;
+}
+
+/**
+ * Generate realistic conditions for a patient
+ */
+async function generateConditions(supabase: any, patient: PatientRecord, count: number, dataSource: string) {
+  // Common conditions by age group and gender
+  const conditionsByDemographic: Record<string, Record<string, string[]>> = {
+    "M": {
+      "child": ["Asthma", "Otitis Media", "ADHD", "Eczema", "Upper Respiratory Infection"],
+      "adolescent": ["Acne", "Sports Injury", "Anxiety", "Obesity", "Depression"],
+      "young_adult": ["Hypertension", "Anxiety", "Depression", "Back Pain", "Obesity"],
+      "middle_age": ["Hypertension", "Type 2 Diabetes", "Hyperlipidemia", "Obesity", "Back Pain", "GERD"],
+      "senior": ["Hypertension", "Coronary Artery Disease", "Type 2 Diabetes", "Osteoarthritis", "BPH", "COPD"]
+    },
+    "F": {
+      "child": ["Asthma", "Otitis Media", "UTI", "Eczema", "Upper Respiratory Infection"],
+      "adolescent": ["Acne", "Anxiety", "Depression", "Iron Deficiency Anemia", "Menstrual Disorders"],
+      "young_adult": ["Anxiety", "Depression", "Hypothyroidism", "Migraine", "PCOS"],
+      "middle_age": ["Hypertension", "Hypothyroidism", "Anxiety", "Depression", "Fibromyalgia", "Migraine"],
+      "senior": ["Hypertension", "Osteoporosis", "Hypothyroidism", "Osteoarthritis", "Depression", "Alzheimer's Disease"]
+    }
+  };
+
+  // Common comorbidities
+  const comorbidities: Record<string, string[]> = {
+    "Hypertension": ["Hyperlipidemia", "Type 2 Diabetes", "Coronary Artery Disease", "Chronic Kidney Disease", "Obesity"],
+    "Type 2 Diabetes": ["Hypertension", "Hyperlipidemia", "Obesity", "Coronary Artery Disease", "Diabetic Neuropathy"],
+    "COPD": ["Hypertension", "Coronary Artery Disease", "Osteoporosis", "Depression", "Sleep Apnea"],
+    "Asthma": ["Allergic Rhinitis", "Eczema", "GERD", "Obesity", "Sinusitis"],
+    "Depression": ["Anxiety", "Insomnia", "Chronic Pain", "Substance Abuse", "Hypothyroidism"]
+  };
+
+  const patientDOB = new Date(patient.date_of_birth);
+  const patientAge = Math.floor((new Date().getTime() - patientDOB.getTime()) / (365.25 * 24 * 60 * 60 * 1000));
+  const gender = patient.gender === "M" ? "M" : "F";
+  
+  // Determine age group
+  let ageGroup = "young_adult";
+  if (patientAge < 13) ageGroup = "child";
+  else if (patientAge < 20) ageGroup = "adolescent";
+  else if (patientAge < 40) ageGroup = "young_adult";
+  else if (patientAge < 65) ageGroup = "middle_age";
+  else ageGroup = "senior";
+
+  // Get potential conditions for this demographic
+  const potentialConditions = conditionsByDemographic[gender][ageGroup];
+  
+  // Generate onset dates within a reasonable range
+  const generateOnsetDate = () => {
+    const now = new Date();
+    // Random time between 0 and 15 years ago, but not before patient was born
+    const maxYearsAgo = Math.min(15, patientAge);
+    const yearsAgo = Math.random() * maxYearsAgo;
+    const onsetDate = new Date(now.getFullYear() - yearsAgo, 
+                              Math.floor(Math.random() * 12), 
+                              Math.floor(Math.random() * 28) + 1);
+    return onsetDate.toISOString().split('T')[0];
+  };
+
+  // Select primary conditions first
+  const selectedConditions = [];
+  for (let i = 0; i < Math.min(count, potentialConditions.length); i++) {
+    if (Math.random() < 0.7) { // 70% chance to pick from age/gender appropriate list
+      const condition = potentialConditions[Math.floor(Math.random() * potentialConditions.length)];
+      if (!selectedConditions.includes(condition)) {
+        selectedConditions.push(condition);
+      }
+    }
+  }
+
+  // Fill remaining slots with comorbidities or random conditions
+  while (selectedConditions.length < count) {
+    // Check if we can add comorbidities based on existing conditions
+    let comorbidityAdded = false;
+    for (const condition of selectedConditions) {
+      if (comorbidities[condition] && Math.random() < 0.8) { // 80% chance to add comorbidity if available
+        const possibleComorbidities = comorbidities[condition];
+        const comorbidity = possibleComorbidities[Math.floor(Math.random() * possibleComorbidities.length)];
+        if (!selectedConditions.includes(comorbidity)) {
+          selectedConditions.push(comorbidity);
+          comorbidityAdded = true;
+          break;
+        }
+      }
+    }
+
+    // If no comorbidity was added, add a random condition
+    if (!comorbidityAdded) {
+      // List of common conditions across all demographics
+      const commonConditions = [
+        "Hypertension", "Hyperlipidemia", "Obesity", "GERD", "Allergic Rhinitis",
+        "Insomnia", "Anxiety", "Depression", "Vitamin D Deficiency", "Migraine"
+      ];
+      const randomCondition = commonConditions[Math.floor(Math.random() * commonConditions.length)];
+      if (!selectedConditions.includes(randomCondition)) {
+        selectedConditions.push(randomCondition);
+      }
+    }
+
+    // Break if we've tried too many times (avoid infinite loop)
+    if (selectedConditions.length >= count) break;
+  }
+
+  // Store conditions in database
+  for (const conditionName of selectedConditions) {
+    const status = Math.random() < 0.7 ? "active" : "resolved";
+    const onsetDate = generateOnsetDate();
+
+    const { error } = await supabase
+      .from("conditions")
+      .insert({
+        patient_id: patient.id,
+        name: conditionName,
+        status: status,
+        onset_date: onsetDate
+      });
+
+    if (error) console.error(`Error creating condition: ${error.message}`);
+  }
+}
+
+/**
+ * Generate medications for a patient based on their conditions
+ */
+async function generateMedications(supabase: any, patient: PatientRecord, count: number, dataSource: string) {
+  // First, fetch patient's conditions
+  const { data: conditions, error: conditionsError } = await supabase
+    .from("conditions")
+    .select("*")
+    .eq("patient_id", patient.id);
+
+  if (conditionsError) {
+    console.error(`Error fetching conditions: ${conditionsError.message}`);
+    return;
+  }
+
+  // Medication options by condition
+  const medicationsByCondition: Record<string, string[]> = {
+    "Hypertension": ["Lisinopril 10mg daily", "Losartan 50mg daily", "Amlodipine 5mg daily", "Hydrochlorothiazide 25mg daily", "Metoprolol 50mg twice daily"],
+    "Type 2 Diabetes": ["Metformin 500mg twice daily", "Glipizide 10mg daily", "Januvia 100mg daily", "Jardiance 10mg daily", "Ozempic 0.5mg weekly"],
+    "Hyperlipidemia": ["Atorvastatin 20mg daily", "Simvastatin 40mg daily", "Pravastatin 40mg daily", "Rosuvastatin 10mg daily", "Ezetimibe 10mg daily"],
+    "Asthma": ["Albuterol HFA 90mcg 2 puffs q4-6h PRN", "Fluticasone/Salmeterol 250/50 1 puff twice daily", "Montelukast 10mg daily", "Budesonide/Formoterol 160/4.5mcg 2 puffs twice daily"],
+    "COPD": ["Tiotropium 18mcg 1 capsule daily", "Fluticasone/Salmeterol 250/50 1 puff twice daily", "Albuterol HFA 90mcg 2 puffs q4-6h PRN", "Ipratropium/Albuterol 0.5/2.5mg nebulizer q6h PRN"],
+    "Depression": ["Sertraline 50mg daily", "Fluoxetine 20mg daily", "Escitalopram 10mg daily", "Bupropion XL 150mg daily", "Venlafaxine XR 75mg daily"],
+    "Anxiety": ["Sertraline 50mg daily", "Escitalopram 10mg daily", "Buspirone 10mg twice daily", "Venlafaxine XR 75mg daily", "Lorazepam 0.5mg PRN anxiety"],
+    "GERD": ["Omeprazole 20mg daily", "Pantoprazole 40mg daily", "Famotidine 20mg twice daily", "Ranitidine 150mg twice daily", "Esomeprazole 40mg daily"],
+    "Hypothyroidism": ["Levothyroxine 50mcg daily", "Levothyroxine 75mcg daily", "Levothyroxine 88mcg daily", "Levothyroxine 100mcg daily", "Levothyroxine 112mcg daily"],
+    "Osteoarthritis": ["Acetaminophen 500mg 2 tablets q6h PRN pain", "Ibuprofen 600mg three times daily with food", "Meloxicam 7.5mg daily", "Diclofenac 1% gel apply to affected area four times daily", "Celecoxib 200mg daily"],
+    "Migraine": ["Sumatriptan 50mg PRN at migraine onset", "Rizatriptan 10mg PRN at migraine onset", "Propranolol 80mg daily", "Topiramate 100mg daily", "Amitriptyline 25mg at bedtime"],
+    "Allergic Rhinitis": ["Cetirizine 10mg daily", "Loratadine 10mg daily", "Fluticasone nasal spray 50mcg 2 sprays each nostril daily", "Fexofenadine 180mg daily", "Montelukast 10mg daily"],
+    "Insomnia": ["Trazodone 50mg at bedtime PRN", "Zolpidem 5mg at bedtime PRN", "Eszopiclone 2mg at bedtime PRN", "Melatonin 3mg at bedtime", "Diphenhydramine 25mg at bedtime PRN"],
+    "Pain": ["Acetaminophen 500mg 2 tablets q6h PRN pain", "Ibuprofen 600mg three times daily with food", "Gabapentin 300mg three times daily", "Tramadol 50mg q6h PRN pain", "Duloxetine 60mg daily"],
+    "Seizure Disorder": ["Levetiracetam 500mg twice daily", "Lamotrigine 100mg twice daily", "Valproic acid 500mg twice daily", "Carbamazepine 200mg twice daily", "Phenytoin 100mg three times daily"],
+    "Atrial Fibrillation": ["Apixaban 5mg twice daily", "Warfarin 5mg daily", "Metoprolol 50mg twice daily", "Diltiazem CD 120mg daily", "Amiodarone 200mg daily"],
+    "BPH": ["Tamsulosin 0.4mg daily", "Finasteride 5mg daily", "Alfuzosin 10mg daily", "Dutasteride 0.5mg daily", "Silodosin 8mg daily"],
+    "Osteoporosis": ["Alendronate 70mg weekly", "Calcium carbonate 500mg + Vitamin D 400 IU twice daily", "Risedronate 35mg weekly", "Ibandronate 150mg monthly", "Denosumab 60mg subcutaneously every 6 months"],
+    "Obesity": ["Phentermine 37.5mg daily", "Contrave 8/90mg 2 tablets twice daily", "Orlistat 120mg with meals", "Liraglutide 3mg subcutaneously daily", "Wegovy 0.25mg subcutaneously weekly"]
+  };
+
+  // Common maintenance medications
+  const commonMedications = [
+    "Aspirin 81mg daily",
+    "Multivitamin daily", 
+    "Vitamin D3 2000IU daily",
+    "Calcium 500mg + Vitamin D 400 IU daily",
+    "Fish Oil 1000mg daily",
+    "Melatonin 3mg at bedtime"
+  ];
+
+  // Generate start dates for medications
+  const generateStartDate = (conditionOnset: string | null) => {
+    if (conditionOnset) {
+      // Start medication within 3 months after condition onset
+      const onsetDate = new Date(conditionOnset);
+      const daysAfterOnset = Math.floor(Math.random() * 90); // 0-90 days
+      const startDate = new Date(onsetDate);
+      startDate.setDate(onsetDate.getDate() + daysAfterOnset);
+      return startDate.toISOString().split('T')[0];
+    } else {
+      // Random date within last 5 years if no condition onset
+      const now = new Date();
+      const daysAgo = Math.floor(Math.random() * 365 * 5); // 0-5 years
+      const startDate = new Date(now);
+      startDate.setDate(now.getDate() - daysAgo);
+      return startDate.toISOString().split('T')[0];
+    }
+  };
+
+  // Generate end dates for some medications
+  const generateEndDate = (startDate: string) => {
+    if (Math.random() < 0.8) return null; // 80% of medications are still active
+
+    const start = new Date(startDate);
+    const now = new Date();
+    const maxDaysAfterStart = (now.getTime() - start.getTime()) / (1000 * 60 * 60 * 24);
+    const daysAfterStart = Math.floor(Math.random() * maxDaysAfterStart);
+    
+    const endDate = new Date(start);
+    endDate.setDate(start.getDate() + daysAfterStart);
+    return endDate.toISOString().split('T')[0];
+  };
+
+  // Function to parse medication string into name, dosage, frequency
+  const parseMedication = (medicationString: string) => {
+    const regex = /(.+?)\s+(\d+(?:\.\d+)?(?:mg|mcg|g|mL|%)?(?:\/\d+(?:\.\d+)?(?:mg|mcg|g|mL|%)?)?)(?:\s+(.+))?$/;
+    const match = medicationString.match(regex);
+    
+    if (match) {
+      return {
+        name: match[1].trim(),
+        dosage: match[2].trim(),
+        frequency: match[3] ? match[3].trim() : "daily"
+      };
+    }
+    
+    // Fallback if regex doesn't match
+    const parts = medicationString.split(' ');
+    return {
+      name: parts[0],
+      dosage: parts.length > 1 ? parts[1] : "",
+      frequency: parts.length > 2 ? parts.slice(2).join(' ') : "daily"
+    };
+  };
+
+  // Compile list of possible medications based on conditions
+  const possibleMedications = [];
+  
+  // Add condition-specific medications
+  for (const condition of conditions || []) {
+    if (medicationsByCondition[condition.name]) {
+      for (const med of medicationsByCondition[condition.name]) {
+        possibleMedications.push({
+          medicationString: med,
+          conditionName: condition.name,
+          onsetDate: condition.onset_date
+        });
+      }
+    }
+  }
+  
+  // Add some common medications
+  for (const med of commonMedications) {
+    possibleMedications.push({
+      medicationString: med,
+      conditionName: "Health Maintenance",
+      onsetDate: null
+    });
+  }
+
+  // Shuffle the array
+  for (let i = possibleMedications.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [possibleMedications[i], possibleMedications[j]] = [possibleMedications[j], possibleMedications[i]];
+  }
+
+  // Generate medications up to the requested count
+  const generatedCount = Math.min(count, possibleMedications.length);
+  for (let i = 0; i < generatedCount; i++) {
+    const medication = possibleMedications[i];
+    const parsed = parseMedication(medication.medicationString);
+    
+    const startDate = generateStartDate(medication.onsetDate);
+    const endDate = generateEndDate(startDate);
+    
+    const { error } = await supabase
+      .from("medications")
+      .insert({
+        patient_id: patient.id,
+        name: parsed.name,
+        dosage: parsed.dosage,
+        frequency: parsed.frequency,
+        start_date: startDate,
+        end_date: endDate,
+        active: endDate === null
+      });
+
+    if (error) console.error(`Error creating medication: ${error.message}`);
+  }
+}
+
+/**
+ * Generate lab results for a patient
+ */
+async function generateLabs(supabase: any, patient: PatientRecord, count: number, dataSource: string) {
+  const commonLabs = [
+    {
+      name: "Complete Blood Count",
+      tests: [
+        { test: "WBC", result: () => (Math.random() * 5 + 4).toFixed(1), range: "4.5-11.0 10^3/uL" },
+        { test: "Hemoglobin", result: () => (Math.random() * 3 + 12).toFixed(1), range: "12.0-16.0 g/dL" },
+        { test: "Hematocrit", result: () => (Math.random() * 9 + 35).toFixed(1), range: "36.0-46.0 %" },
+        { test: "Platelets", result: () => Math.floor(Math.random() * 150 + 150), range: "150-450 10^3/uL" }
+      ]
+    },
+    {
+      name: "Basic Metabolic Panel",
+      tests: [
+        { test: "Sodium", result: () => Math.floor(Math.random() * 10 + 135), range: "135-145 mmol/L" },
+        { test: "Potassium", result: () => (Math.random() * 1.5 + 3.5).toFixed(1), range: "3.5-5.0 mmol/L" },
+        { test: "Chloride", result: () => Math.floor(Math.random() * 10 + 97), range: "97-107 mmol/L" },
+        { test: "CO2", result: () => Math.floor(Math.random() * 6 + 22), range: "22-30 mmol/L" },
+        { test: "BUN", result: () => Math.floor(Math.random() * 15 + 7), range: "7-20 mg/dL" },
+        { test: "Creatinine", result: () => (Math.random() * 0.8 + 0.6).toFixed(2), range: "0.6-1.2 mg/dL" },
+        { test: "Glucose", result: () => Math.floor(Math.random() * 40 + 70), range: "70-100 mg/dL" }
+      ]
+    },
+    {
+      name: "Lipid Panel",
+      tests: [
+        { test: "Total Cholesterol", result: () => Math.floor(Math.random() * 100 + 130), range: "<200 mg/dL" },
+        { test: "Triglycerides", result: () => Math.floor(Math.random() * 100 + 50), range: "<150 mg/dL" },
+        { test: "HDL Cholesterol", result: () => Math.floor(Math.random() * 30 + 40), range: ">40 mg/dL" },
+        { test: "LDL Cholesterol", result: () => Math.floor(Math.random() * 50 + 70), range: "<100 mg/dL" }
+      ]
+    },
+    {
+      name: "Liver Function Tests",
+      tests: [
+        { test: "AST", result: () => Math.floor(Math.random() * 20 + 10), range: "8-33 U/L" },
+        { test: "ALT", result: () => Math.floor(Math.random() * 30 + 7), range: "7-40 U/L" },
+        { test: "Alkaline Phosphatase", result: () => Math.floor(Math.random() * 60 + 40), range: "40-150 U/L" },
+        { test: "Total Bilirubin", result: () => (Math.random() * 0.8 + 0.1).toFixed(1), range: "0.1-1.2 mg/dL" }
+      ]
+    },
+    {
+      name: "Thyroid Panel",
+      tests: [
+        { test: "TSH", result: () => (Math.random() * 3 + 0.5).toFixed(2), range: "0.4-4.0 mIU/L" },
+        { test: "Free T4", result: () => (Math.random() * 0.8 + 0.8).toFixed(2), range: "0.8-1.8 ng/dL" },
+        { test: "Free T3", result: () => (Math.random() * 1 + 2.3).toFixed(1), range: "2.3-4.2 pg/mL" }
+      ]
+    },
+    {
+      name: "Hemoglobin A1C",
+      tests: [
+        { test: "HbA1c", result: () => (Math.random() * 2 + 4.5).toFixed(1), range: "4.0-5.6 %" }
+      ]
+    },
+    {
+      name: "Vitamin D",
+      tests: [
+        { test: "25-OH Vitamin D", result: () => Math.floor(Math.random() * 40 + 20), range: "30-100 ng/mL" }
+      ]
+    },
+    {
+      name: "Urinalysis",
+      tests: [
+        { test: "Specific Gravity", result: () => (Math.random() * 0.020 + 1.005).toFixed(3), range: "1.005-1.030" },
+        { test: "pH", result: () => (Math.random() * 3 + 4.5).toFixed(1), range: "4.5-8.0" },
+        { test: "Protein", result: () => "Negative", range: "Negative" },
+        { test: "Glucose", result: () => "Negative", range: "Negative" },
+        { test: "Ketones", result: () => "Negative", range: "Negative" },
+        { test: "Blood", result: () => "Negative", range: "Negative" }
+      ]
+    }
+  ];
+
+  // Function to generate a random date within the past 5 years
+  const generateTestDate = () => {
+    const now = new Date();
+    const daysAgo = Math.floor(Math.random() * 365 * 5); // 0-5 years
+    const testDate = new Date(now);
+    testDate.setDate(now.getDate() - daysAgo);
+    return testDate.toISOString().split('T')[0];
+  };
+
+  // Generate lab tests
+  const generatedCount = Math.min(count, commonLabs.length * 3); // Allow multiple instances of common tests
+  
+  for (let i = 0; i < generatedCount; i++) {
+    // Select a random lab panel
+    const labPanel = commonLabs[Math.floor(Math.random() * commonLabs.length)];
+    
+    // Generate a test date
+    const testDate = generateTestDate();
+    
+    // Generate each test in the panel
+    for (const test of labPanel.tests) {
+      const { error } = await supabase
+        .from("labs")
+        .insert({
+          patient_id: patient.id,
+          test_name: `${labPanel.name} - ${test.test}`,
+          result: test.result(),
+          reference_range: test.range,
+          test_date: testDate
+        });
+
+      if (error) console.error(`Error creating lab: ${error.message}`);
+    }
+  }
+}
+
+/**
+ * Generate imaging studies for a patient
+ */
+async function generateImaging(supabase: any, patient: PatientRecord, count: number, dataSource: string) {
+  const imagingStudies = [
+    {
+      type: "Chest X-Ray",
+      descriptions: [
+        "No acute cardiopulmonary process. Heart size and pulmonary vascularity appear within normal limits. No focal consolidation, pneumothorax, or pleural effusion.",
+        "Clear lungs bilaterally. No focal consolidation, pneumothorax, or pleural effusion. Heart size and pulmonary vascularity within normal limits.",
+        "Borderline cardiomegaly. No focal consolidation, pneumothorax, or pleural effusion. Pulmonary vascularity appears normal."
+      ]
+    },
+    {
+      type: "Abdominal X-Ray",
+      descriptions: [
+        "Normal bowel gas pattern. No evidence of obstruction or free air. No abnormal calcifications.",
+        "Moderate amount of stool throughout the colon. No evidence of bowel obstruction or free air.",
+        "Nonspecific gas pattern. No definite evidence of obstruction or free air. Mild degenerative changes of the lumbar spine."
+      ]
+    },
+    {
+      type: "CT Head",
+      descriptions: [
+        "No acute intracranial hemorrhage, mass effect, or midline shift. No evidence of acute infarction. Ventricles and sulci are normal in size and configuration.",
+        "No evidence of acute intracranial hemorrhage, mass effect, or infarction. Age-appropriate involutional changes. Paranasal sinuses and mastoid air cells are clear.",
+        "No acute intracranial hemorrhage or mass effect. Mild periventricular white matter hypodensity, likely representing chronic small vessel ischemic changes."
+      ]
+    },
+    {
+      type: "CT Chest",
+      descriptions: [
+        "Clear lungs bilaterally with no focal consolidation, pneumothorax, or pleural effusion. No enlargement of hilar or mediastinal lymph nodes. No pulmonary nodules.",
+        "No pulmonary nodules, masses, or areas of consolidation. No pleural effusion or pneumothorax. Mediastinal and hilar structures appear normal.",
+        "Small calcified granuloma in the right upper lobe, measuring 4mm, unchanged from prior. No other pulmonary nodules or masses. No pleural effusion or pneumothorax."
+      ]
+    },
+    {
+      type: "CT Abdomen/Pelvis",
+      descriptions: [
+        "Liver, spleen, pancreas, adrenal glands, and kidneys appear normal. No free fluid or free air. No concerning lymphadenopathy. Visualized bowel appears normal.",
+        "Mild hepatic steatosis. No intra or extrahepatic biliary ductal dilatation. Gallbladder, pancreas, spleen, adrenals, and kidneys appear normal. No free fluid or lymphadenopathy.",
+        "Small, non-obstructing bilateral renal stones, largest measuring 3mm in the left lower pole. No hydronephrosis. Liver, spleen, pancreas, and adrenal glands appear normal."
+      ]
+    },
+    {
+      type: "MRI Brain",
+      descriptions: [
+        "No acute infarction, intracranial hemorrhage, or mass lesion. No abnormal enhancement. Ventricles and sulci are normal in size and configuration.",
+        "Scattered nonspecific foci of T2/FLAIR hyperintensity in the cerebral white matter, nonspecific but may reflect chronic microvascular ischemic changes. No acute infarction or mass lesion.",
+        "No evidence of acute infarction, mass, or hemorrhage. Age-appropriate volume loss. Mild chronic small vessel ischemic changes in the periventricular white matter."
+      ]
+    },
+    {
+      type: "MRI Lumbar Spine",
+      descriptions: [
+        "Mild degenerative disc disease at L4-L5 and L5-S1 with mild disc bulges. No significant central canal stenosis or neural foraminal narrowing.",
+        "Moderate disc degeneration and left paracentral disc protrusion at L5-S1 causing mild left lateral recess stenosis with potential impingement of the descending left S1 nerve root.",
+        "Multilevel degenerative disc disease, most pronounced at L4-L5 and L5-S1. Moderate central canal stenosis at L4-L5 due to disc bulge and facet hypertrophy."
+      ]
+    },
+    {
+      type: "Ultrasound Abdomen",
+      descriptions: [
+        "Liver normal in size and echogenicity. No focal lesions. Gallbladder, bile ducts, pancreas, kidneys, and spleen appear normal.",
+        "Mild hepatic steatosis. Normal-appearing gallbladder with no stones or wall thickening. No intra or extrahepatic biliary ductal dilatation. Kidneys and spleen appear normal.",
+        "Multiple small gallstones noted without gallbladder wall thickening or pericholecystic fluid. No intra or extrahepatic biliary ductal dilatation. Liver, pancreas, kidneys, and spleen appear normal."
+      ]
+    },
+    {
+      type: "DEXA Scan",
+      descriptions: [
+        "Bone mineral density within normal limits at the lumbar spine and femoral neck. T-scores: L1-L4: -0.8, Femoral neck: -0.5.",
+        "Bone mineral density consistent with osteopenia at the lumbar spine and femoral neck. T-scores: L1-L4: -1.8, Femoral neck: -2.0.",
+        "Bone mineral density consistent with osteoporosis at the lumbar spine and osteopenia at the femoral neck. T-scores: L1-L4: -2.7, Femoral neck: -1.9."
+      ]
+    },
+    {
+      type: "Mammogram",
+      descriptions: [
+        "Bilateral breast tissue is heterogeneously dense, which may obscure small masses. No suspicious masses, architectural distortion, or concerning calcifications. BI-RADS 1: Negative.",
+        "Scattered fibroglandular densities. No suspicious masses, architectural distortion, or concerning calcifications. BI-RADS 2: Benign findings.",
+        "Heterogeneously dense breast tissue. New small cluster of punctate calcifications in the right upper outer quadrant. Recommend 6-month follow-up magnification views. BI-RADS 3: Probably benign."
+      ]
+    }
+  };
+
+  // Function to generate a random date within the past 5 years
+  const generateImagingDate = () => {
+    const now = new Date();
+    const daysAgo = Math.floor(Math.random() * 365 * 5); // 0-5 years
+    const imagingDate = new Date(now);
+    imagingDate.setDate(now.getDate() - daysAgo);
+    return imagingDate.toISOString().split('T')[0];
+  };
+
+  // Shuffle the array
+  for (let i = imagingStudies.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [imagingStudies[i], imagingStudies[j]] = [imagingStudies[j], imagingStudies[i]];
+  }
+
+  // Generate imaging studies
+  const generatedCount = Math.min(count, imagingStudies.length);
+  
+  for (let i = 0; i < generatedCount; i++) {
+    const imaging = imagingStudies[i];
+    const description = imaging.descriptions[Math.floor(Math.random() * imaging.descriptions.length)];
+    const performedDate = generateImagingDate();
+    
+    const { error } = await supabase
+      .from("imaging")
+      .insert({
+        patient_id: patient.id,
+        type: imaging.type,
+        description: description,
+        performed_date: performedDate,
+        image_url: null // No actual image, just the report
+      });
+
+    if (error) console.error(`Error creating imaging: ${error.message}`);
+  }
+}
+
+/**
+ * Generate clinical notes for a patient
+ */
+async function generateNotes(supabase: any, patient: PatientRecord, count: number, dataSource: string) {
+  // First, fetch patient's conditions and medications to reference in notes
+  const { data: conditions, error: conditionsError } = await supabase
+    .from("conditions")
+    .select("*")
+    .eq("patient_id", patient.id);
+
+  const { data: medications, error: medicationsError } = await supabase
+    .from("medications")
+    .select("*")
+    .eq("patient_id", patient.id);
+
+  if (conditionsError) console.error(`Error fetching conditions: ${conditionsError.message}`);
+  if (medicationsError) console.error(`Error fetching medications: ${medicationsError.message}`);
+
+  // Note templates by type
+  const noteTypes = ["SOAP Note", "H&P", "Progress Note", "Discharge Summary", "Consultation"];
+  
+  // Weighted distribution of note types
+  const noteTypeWeights = {
+    "SOAP Note": 0.35, // Most common
+    "Progress Note": 0.35,
+    "H&P": 0.15,
+    "Consultation": 0.1,
+    "Discharge Summary": 0.05 // Least common
+  };
+  
+  // Function to select weighted random note type
+  const selectNoteType = () => {
+    const rand = Math.random();
+    let cumulativeWeight = 0;
+    
+    for (const [type, weight] of Object.entries(noteTypeWeights)) {
+      cumulativeWeight += weight;
+      if (rand <= cumulativeWeight) return type;
+    }
+    
+    return noteTypes[0]; // Fallback
+  };
+
+  // Generate longitudinal history of visits spanning several years
+  // Start from earliest condition onset date or 5 years ago, whichever is earlier
+  let earliestDate: Date;
+  
+  if (conditions && conditions.length > 0) {
+    const onsetDates = conditions
+      .map(c => new Date(c.onset_date))
+      .filter(d => !isNaN(d.getTime()));
+    
+    if (onsetDates.length > 0) {
+      earliestDate = new Date(Math.min(...onsetDates.map(d => d.getTime())));
+    } else {
+      // Default to 5 years ago
+      earliestDate = new Date();
+      earliestDate.setFullYear(earliestDate.getFullYear() - 5);
+    }
+  } else {
+    // Default to 5 years ago
+    earliestDate = new Date();
+    earliestDate.setFullYear(earliestDate.getFullYear() - 5);
+  }
+  
+  // Add some randomness to the earliest date - maybe patient wasn't seen right when condition started
+  const randomOffsetDays = Math.floor(Math.random() * 90); // 0-90 days
+  earliestDate.setDate(earliestDate.getDate() + randomOffsetDays);
+  
+  // Current date for end of timeline
+  const currentDate = new Date();
+  
+  // Total time range in days
+  const totalTimeRangeInDays = Math.floor((currentDate.getTime() - earliestDate.getTime()) / (1000 * 60 * 60 * 24));
+  
+  // Calculate visit frequency - default to 3-4 visits per year, with randomization
+  // This is a simplified approach; real visit patterns would be more complex and condition-dependent
+  const visitsPerYear = 3 + Math.random();
+  
+  // Total expected visits over the time period
+  const expectedTotalVisits = Math.ceil((totalTimeRangeInDays / 365) * visitsPerYear);
+  
+  // Adjust note count to be realistic
+  const adjustedNoteCount = Math.min(count, Math.max(10, Math.min(250, expectedTotalVisits)));
+  
+  // Create array of possible visit dates distributed over the time range
+  const visitDates = [];
+  for (let i = 0; i < adjustedNoteCount; i++) {
+    const dayOffset = Math.floor((totalTimeRangeInDays / adjustedNoteCount) * i) +
+                     Math.floor(Math.random() * (totalTimeRangeInDays / adjustedNoteCount * 0.5));
+    const visitDate = new Date(earliestDate);
+    visitDate.setDate(earliestDate.getDate() + dayOffset);
+    visitDates.push(visitDate);
+  }
+  
+  // Sort visit dates in chronological order
+  visitDates.sort((a, b) => a.getTime() - b.getTime());
+
+  // Function to generate realistic note content based on patient info
+  const generateNoteContent = (noteType: string, date: Date) => {
+    const patientName = `${patient.first_name} ${patient.last_name}`;
+    const patientDOB = new Date(patient.date_of_birth);
+    const ageDuringVisit = Math.floor((date.getTime() - patientDOB.getTime()) / (365.25 * 24 * 60 * 60 * 1000));
+    const gender = patient.gender === "M" ? "male" : "female";
+    const pronouns = gender === "male" ? { subj: "he", obj: "him", poss: "his" } : { subj: "she", obj: "her", poss: "her" };
+    
+    // Filter conditions and medications active as of this note date
+    const activeConditions = conditions?.filter(c => new Date(c.onset_date) <= date) || [];
+    const activeMeds = medications?.filter(m => 
+      new Date(m.start_date) <= date && 
+      (!m.end_date || new Date(m.end_date) > date)
+    ) || [];
+    
+    // Basic note templates based on type
+    switch (noteType) {
+      case "SOAP Note":
+        return `SOAP NOTE\nDATE OF SERVICE: ${date.toISOString().split('T')[0]}\nPATIENT: ${patientName}, ${ageDuringVisit}yo ${gender}\nMRN: ${patient.mrn}\n\nSUBJECTIVE:\nPatient presents for follow-up of ${activeConditions.length > 0 ? activeConditions.map(c => c.name).join(", ") : "routine care"}. ${pronouns.subj.toUpperCase()} reports feeling ${Math.random() > 0.7 ? "well overall" : "some ongoing symptoms"}. ${activeConditions.length > 0 ? `${pronouns.subj.toUpperCase()} has been managing ${pronouns.poss} ${activeConditions[0].name} with ${activeMeds.length > 0 ? activeMeds[0].name : "lifestyle modifications"}.` : ""}\n\nOBJECTIVE:\nVital Signs: BP ${Math.floor(Math.random() * 40 + 110)}/${Math.floor(Math.random() * 20 + 70)}, HR ${Math.floor(Math.random() * 30 + 60)}, RR ${Math.floor(Math.random() * 8 + 12)}, Temp ${(Math.random() * 1.5 + 97).toFixed(1)}°F, SpO2 ${Math.floor(Math.random() * 4 + 96)}%\nGeneral: Alert and oriented, ${Math.random() > 0.5 ? "no acute distress" : "mild discomfort"}\n\nASSESSMENT:\n${activeConditions.map((c, i) => `${i+1}. ${c.name}, ${c.status}`).join('\n')}\n\nPLAN:\n${activeConditions.map((c, i) => {
+          const relatedMeds = activeMeds.filter(m => m.name.toLowerCase().includes(c.name.toLowerCase().substring(0, 4)) || Math.random() > 0.7);
+          return `${i+1}. ${c.name}: ${relatedMeds.length > 0 ? `Continue ${relatedMeds.map(m => m.name).join(", ")}` : "Monitor symptoms"}. Follow up in ${Math.floor(Math.random() * 5 + 1)} months.`;
+        }).join('\n')}`;
+      
+      case "H&P":
+        return `HISTORY & PHYSICAL\nDATE: ${date.toISOString().split('T')[0]}\nPATIENT: ${patientName}, ${ageDuringVisit}yo ${gender}\nMRN: ${patient.mrn}\n\nCHIEF COMPLAINT:\n${activeConditions.length > 0 ? `"${activeConditions[0].name} follow-up"` : `"${Math.random() > 0.5 ? "Annual physical" : "Routine check-up"}"`}\n\nHISTORY OF PRESENT ILLNESS:\nPatient is a ${ageDuringVisit}-year-old ${gender} with a history of ${activeConditions.map(c => c.name).join(", ") || "no significant medical problems"} who presents for ${activeConditions.length > 0 ? `follow-up of ${activeConditions[0].name}` : "annual physical examination"}.\n\nPAST MEDICAL HISTORY:\n${activeConditions.map(c => `- ${c.name}, diagnosed ${new Date(c.onset_date).getFullYear()}`).join('\n') || "No significant past medical history"}\n\nMEDICATIONS:\n${activeMeds.map(m => `- ${m.name} ${m.dosage} ${m.frequency}`).join('\n') || "No active medications"}\n\nPHYSICAL EXAMINATION:\nVital Signs: BP ${Math.floor(Math.random() * 40 + 110)}/${Math.floor(Math.random() * 20 + 70)}, HR ${Math.floor(Math.random() * 30 + 60)}, RR ${Math.floor(Math.random() * 8 + 12)}, Temp ${(Math.random() * 1.5 + 97).toFixed(1)}°F\nGeneral: ${Math.random() > 0.7 ? "Well-appearing, in no acute distress" : "Alert, oriented, mild distress"}\nHEENT: Normocephalic, atraumatic, pupils equal, round, and reactive to light\n\nASSESSMENT & PLAN:\n${activeConditions.map((c, i) => `${i+1}. ${c.name}: ${c.status === "active" ? "Currently active, " : "Resolved, "}${activeMeds.some(m => m.name.toLowerCase().includes(c.name.toLowerCase().substring(0, 4))) ? `continue current regimen of ${activeMeds.filter(m => m.name.toLowerCase().includes(c.name.toLowerCase().substring(0, 4))).map(m => m.name).join(", ")}` : "monitor symptoms"}`).join('\n')}`;
+      
+      case "Progress Note":
+        return `PROGRESS NOTE\nDATE OF SERVICE: ${date.toISOString().split('T')[0]}\nPATIENT: ${patientName}\nMRN: ${patient.mrn}\nDOB: ${patientDOB.toISOString().split('T')[0]}\nATTENDING: Dr. ${["Smith", "Johnson", "Williams", "Brown", "Jones", "Garcia", "Miller", "Davis", "Rodriguez", "Martinez"][Math.floor(Math.random() * 10)]}\n\nSUBJECTIVE:\nPatient reports ${Math.random() > 0.5 ? "improvement in symptoms" : "ongoing symptoms"} since last visit. ${pronouns.subj.toUpperCase()} rates ${pronouns.poss} pain as ${Math.floor(Math.random() * 5 + 2)}/10. ${pronouns.subj.toUpperCase()} ${Math.random() > 0.5 ? "has been taking medications as prescribed" : "admits to occasionally missing doses"}.\n\nOBJECTIVE:\nVital Signs: ${Math.random() > 0.9 ? "Unstable" : "Stable"}, BP ${Math.floor(Math.random() * 40 + 110)}/${Math.floor(Math.random() * 20 + 70)}, HR ${Math.floor(Math.random() * 30 + 60)}, SpO2 ${Math.floor(Math.random() * 4 + 96)}% on room air\n\nASSESSMENT/PLAN:\n${activeConditions.map((c, i) => `${i+1}. ${c.name}, ${c.status}: ${Math.random() > 0.6 ? "Stable" : Math.random() > 0.5 ? "Improving" : "Worsening"}. ${activeMeds.some(m => m.name.toLowerCase().includes(c.name.toLowerCase().substring(0, 4))) ? "Continue current medications" : "Consider starting medication therapy"}. Follow up in ${Math.floor(Math.random() * 5 + 1)} months.`).join('\n')}`;
+      
+      case "Discharge Summary":
+        return `DISCHARGE SUMMARY\nPATIENT: ${patientName}\nMRN: ${patient.mrn}\nDOB: ${patientDOB.toISOString().split('T')[0]}\nADMIT DATE: ${new Date(date.getTime() - Math.random() * 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]}\nDISCHARGE DATE: ${date.toISOString().split('T')[0]}\nATTENDING PHYSICIAN: Dr. ${["Smith", "Johnson", "Williams", "Brown", "Jones", "Garcia", "Miller", "Davis", "Rodriguez", "Martinez"][Math.floor(Math.random() * 10)]}\n\nADMISSION DIAGNOSIS:\n${activeConditions.length > 0 ? activeConditions[0].name : "Evaluation of symptoms"}\n\nDISCHARGE DIAGNOSIS:\n${activeConditions.map(c => c.name).join("\n")}\n\nBRIEF HISTORY:\n${patientName} is a ${ageDuringVisit}-year-old ${gender} with a history of ${activeConditions.map(c => c.name).join(", ") || "no significant medical history"} who presented with ${activeConditions.length > 0 ? `symptoms related to ${activeConditions[0].name}` : "nonspecific symptoms requiring evaluation"}.\n\nHOSPITAL COURSE:\nThe patient was admitted for ${activeConditions.length > 0 ? `management of ${activeConditions[0].name}` : "diagnostic evaluation"}. During the hospital stay, ${pronouns.subj} received ${activeMeds.length > 0 ? activeMeds.map(m => m.name).join(", ") : "supportive care"}. ${pronouns.subj.toUpperCase()} ${Math.random() > 0.7 ? "improved clinically" : "stabilized"} and is now ready for discharge.\n\nDISCHARGE MEDICATIONS:\n${activeMeds.map(m => `- ${m.name} ${m.dosage} ${m.frequency}`).join('\n') || "No medications prescribed at discharge"}\n\nFOLLOW-UP:\n1. Primary Care: ${Math.floor(Math.random() * 2 + 1)} week(s)\n2. ${activeConditions.length > 0 ? `${activeConditions[0].name} follow-up: ${Math.floor(Math.random() * 4 + 2)} weeks` : "No specialty follow-up required"}`;
+      
+      case "Consultation":
+        return `CONSULTATION NOTE\nDATE: ${date.toISOString().split('T')[0]}\nPATIENT: ${patientName}, ${ageDuringVisit}yo ${gender}\nMRN: ${patient.mrn}\nCONSULTING SERVICE: ${["Cardiology", "Pulmonology", "Gastroenterology", "Neurology", "Endocrinology", "Rheumatology", "Nephrology", "Hematology", "Infectious Disease", "Psychiatry"][Math.floor(Math.random() * 10)]}\n\nREASON FOR CONSULTATION:\nEvaluation of ${activeConditions.length > 0 ? activeConditions[0].name : "symptoms"} and management recommendations.\n\nHISTORY OF PRESENT ILLNESS:\n${patientName} is a ${ageDuringVisit}-year-old ${gender} with ${activeConditions.map(c => c.name).join(", ") || "no significant past medical history"} who is referred for evaluation of ${activeConditions.length > 0 ? activeConditions[0].name : "symptoms"}.\n\nPAST MEDICAL HISTORY:\n${activeConditions.map(c => `- ${c.name}`).join('\n') || "No significant past medical history"}\n\nMEDICATIONS:\n${activeMeds.map(m => `- ${m.name} ${m.dosage} ${m.frequency}`).join('\n') || "No current medications"}\n\nASSESSMENT AND PLAN:\n${activeConditions.map((c, i) => `${i+1}. ${c.name}: ${Math.random() > 0.6 ? "Recommend continuing current management" : "Recommend adjusting treatment"}. ${activeMeds.some(m => m.name.toLowerCase().includes(c.name.toLowerCase().substring(0, 4))) ? `Continue ${activeMeds.filter(m => m.name.toLowerCase().includes(c.name.toLowerCase().substring(0, 4))).map(m => m.name).join(", ")}` : "Consider initiating medication therapy"}. Follow up in ${Math.floor(Math.random() * 3 + 1)} months.`).join('\n')}\n\nThank you for this consultation. Please contact me with any questions or concerns.`;
+      
+      default:
+        return "Clinical note content";
+    }
+  };
+  
+  // Generate notes for each visit date
+  for (let i = 0; i < visitDates.length && i < adjustedNoteCount; i++) {
+    const visitDate = visitDates[i];
+    const noteType = selectNoteType();
+    const formattedDate = visitDate.toISOString().split('T')[0];
+    
+    const { error } = await supabase
+      .from("medical_notes")
+      .insert({
+        patient_id: patient.id,
+        type: noteType,
+        title: `${noteType} - ${formattedDate}`,
+        content: generateNoteContent(noteType, visitDate),
+        created_at: visitDate.toISOString(),
+        updated_at: visitDate.toISOString()
+      });
+
+    if (error) console.error(`Error creating note: ${error.message}`);
+  }
+}
+
