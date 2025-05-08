@@ -39,7 +39,7 @@ export function NoteTab({
     >
       <div className="flex flex-col mr-1">
         {/* Main tab text - either patient name or title */}
-        <span className={cn(isEdited ? 'text-amber-500' : '')}>
+        <span className={cn(isEdited ? 'text-amber-500 font-medium' : '')}>
           {tabText}
         </span>
         

@@ -9,14 +9,20 @@ import {
   Film, 
   Pill, 
   Stethoscope, 
-  Scissors, 
-  User 
+  Scissors,
+  User,
+  Bell,
+  UserPlus,
+  Thermometer,
+  Dna
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 // Expanded subtab types to match Epic-style chart review
-type SubTabType = 'notes' | 'encounters' | 'summary' | 'images' | 'labs' | 
-                  'episodes' | 'media' | 'medications' | 'conditions' | 'procedures' | 'snapshot';
+export type SubTabType = 'notes' | 'encounters' | 'summary' | 'images' | 'labs' | 
+                    'episodes' | 'media' | 'medications' | 'conditions' | 
+                    'procedures' | 'snapshot' | 'allergies' | 'consultations' | 
+                    'vitals' | 'genetics';
 
 interface SubTabBarProps {
   activeSubTab: SubTabType;
@@ -30,18 +36,22 @@ interface TabOption {
 }
 
 export function SubTabBar({ activeSubTab, onSelectSubTab }: SubTabBarProps) {
-  // Define all available tabs with their icons
+  // Define all available tabs with their icons (Epic-style chart review tabs)
   const tabs: TabOption[] = [
     { id: 'notes', label: 'Notes', icon: <FileText className="h-4 w-4" /> },
     { id: 'encounters', label: 'Encounters', icon: <Calendar className="h-4 w-4" /> },
     { id: 'summary', label: 'Summary', icon: <ClipboardList className="h-4 w-4" /> },
     { id: 'images', label: 'Images', icon: <Image className="h-4 w-4" /> },
     { id: 'labs', label: 'Labs', icon: <Activity className="h-4 w-4" /> },
-    { id: 'episodes', label: 'Episodes', icon: <Flag className="h-4 w-4" /> },
-    { id: 'media', label: 'Media', icon: <Film className="h-4 w-4" /> },
     { id: 'medications', label: 'Meds', icon: <Pill className="h-4 w-4" /> },
     { id: 'conditions', label: 'Problems', icon: <Stethoscope className="h-4 w-4" /> },
+    { id: 'allergies', label: 'Allergies', icon: <Bell className="h-4 w-4" /> },
+    { id: 'episodes', label: 'Episodes', icon: <Flag className="h-4 w-4" /> },
     { id: 'procedures', label: 'Procedures', icon: <Scissors className="h-4 w-4" /> },
+    { id: 'consultations', label: 'Consults', icon: <UserPlus className="h-4 w-4" /> },
+    { id: 'vitals', label: 'Vitals', icon: <Thermometer className="h-4 w-4" /> },
+    { id: 'media', label: 'Media', icon: <Film className="h-4 w-4" /> },
+    { id: 'genetics', label: 'Genetics', icon: <Dna className="h-4 w-4" /> },
     { id: 'snapshot', label: 'Snapshot', icon: <User className="h-4 w-4" /> },
   ];
 
