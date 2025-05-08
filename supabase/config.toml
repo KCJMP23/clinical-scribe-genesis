@@ -36,3 +36,6 @@ enabled = true
 [edge_functions]
 [edge_functions.generate-comprehensive-records]
 verify_jwt = false
+
+[edge_functions.generate-clinical-note]
+verify_jwt = false

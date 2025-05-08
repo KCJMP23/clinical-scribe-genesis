@@ -1,7 +1,7 @@
 
 import { useState } from "react";
 import { NoteContent } from "./NoteContent";
-import { SubTabBar } from "./SubTabBar";
+import { SubTabBar, SubTabType } from "./SubTabBar";
 import { useNoteOperations } from "@/hooks/useNoteOperations";
 
 interface Note {
@@ -13,10 +13,6 @@ interface Note {
   created_at: string;
   updated_at: string;
 }
-
-// Expanded subtab types to match Epic-style chart review
-type SubTabType = 'notes' | 'encounters' | 'summary' | 'images' | 'labs' | 
-                  'episodes' | 'media' | 'medications' | 'conditions' | 'procedures' | 'snapshot';
 
 interface NoteTabContentProps {
   note: Note;
@@ -80,6 +76,11 @@ export function NoteTabContent({
             {activeSubTab === 'media' && "Media view is coming soon"}
             {activeSubTab === 'procedures' && "Procedures view is coming soon"}
             {activeSubTab === 'snapshot' && "Patient snapshot is coming soon"}
+            {activeSubTab === 'imaging' && "Imaging view is coming soon"}
+            {activeSubTab === 'allergies' && "Allergies view is coming soon"}
+            {activeSubTab === 'consultations' && "Consultations view is coming soon"}
+            {activeSubTab === 'vitals' && "Vitals view is coming soon"}
+            {activeSubTab === 'genetics' && "Genetics view is coming soon"}
           </p>
         </div>
       )}

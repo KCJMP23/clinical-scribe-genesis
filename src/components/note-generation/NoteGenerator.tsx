@@ -33,44 +33,15 @@ export function NoteGenerator({ patientId, onNoteGenerated, onNoteTypeChange }: 
       if (!user) return;
       
       try {
-        // Check if user_preferences table exists
-        let preferenceData = null;
-        let error = null;
+        // Set default note type
+        const defaultNoteType = NOTE_TYPES[0].id;
+        setSelectedNoteType(defaultNoteType);
         
-        try {
-          // Try to fetch from user_preferences first
-          const result = await supabase
-            .from('user_preferences')
-            .select('settings')
-            .eq('user_id', user.id)
-            .maybeSingle();
-            
-          preferenceData = result.data;
-          error = result.error;
-        } catch (e) {
-          console.error("Error fetching from user_preferences:", e);
-          // If user_preferences doesn't exist, default to the first note type
-          setSelectedNoteType(NOTE_TYPES[0].id);
-          if (onNoteTypeChange) {
-            onNoteTypeChange(NOTE_TYPES[0].id);
-          }
-          return;
-        }
-          
-        if (preferenceData?.settings?.defaultNoteType && !error) {
-          setSelectedNoteType(preferenceData.settings.defaultNoteType);
-          if (onNoteTypeChange) {
-            onNoteTypeChange(preferenceData.settings.defaultNoteType);
-          }
-        } else {
-          // If no preference found or error, set to first note type
-          setSelectedNoteType(NOTE_TYPES[0].id);
-          if (onNoteTypeChange) {
-            onNoteTypeChange(NOTE_TYPES[0].id);
-          }
+        if (onNoteTypeChange) {
+          onNoteTypeChange(defaultNoteType);
         }
       } catch (error) {
-        console.error("Error fetching note type preferences:", error);
+        console.error("Error setting default note type:", error);
         // Set default if error
         setSelectedNoteType(NOTE_TYPES[0].id);
         if (onNoteTypeChange) {
@@ -110,25 +81,8 @@ export function NoteGenerator({ patientId, onNoteGenerated, onNoteTypeChange }: 
     setIsGenerating(true);
 
     try {
-      // Get user preferences for detail level if available
-      let detailLevel = "medium"; // Default
-      
-      if (user) {
-        try {
-          // Try to fetch from user_preferences
-          const result = await supabase
-            .from('user_preferences')
-            .select('settings')
-            .eq('user_id', user.id)
-            .maybeSingle();
-            
-          if (result.data?.settings?.detailLevel) {
-            detailLevel = result.data.settings.detailLevel;
-          }
-        } catch (e) {
-          console.error("Error fetching detail level:", e);
-        }
-      }
+      // Default detail level
+      let detailLevel = "medium";
       
       // Prepare the request payload
       const requestPayload: any = {

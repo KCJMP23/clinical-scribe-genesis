@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FileText, FileJson, Download, FileDown } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
@@ -234,7 +233,7 @@ export function ExportOptions({ patientId, noteType }: ExportOptionsProps) {
                 <Checkbox 
                   id="includePatientInfo" 
                   checked={includePatientInfo} 
-                  onCheckedChange={(checked) => setIncludePatientInfo(checked as boolean)}
+                  onCheckedChange={(checked) => setIncludePatientInfo(checked === true)}
                 />
                 <label 
                   htmlFor="includePatientInfo" 
