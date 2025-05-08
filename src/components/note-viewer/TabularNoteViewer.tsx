@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { TabBar } from "./TabBar";
 import { NoteContent } from "./NoteContent";
 import { NoteList } from "./NoteList";
+import { SubTabBar } from "./SubTabBar";
 import { Card } from "@/components/ui/card";
 
 interface Note {
@@ -17,9 +18,17 @@ interface Note {
   updated_at: string;
 }
 
+interface PatientInfo {
+  id: string;
+  first_name: string;
+  last_name: string;
+}
+
 interface TabularNoteViewerProps {
   patientId: string;
 }
+
+type SubTab = 'notes' | 'medications' | 'conditions' | 'labs' | 'imaging';
 
 export function TabularNoteViewer({ patientId }: TabularNoteViewerProps) {
   // Maximum number of open tabs
@@ -28,22 +37,53 @@ export function TabularNoteViewer({ patientId }: TabularNoteViewerProps) {
   const [notes, setNotes] = useState<Note[]>([]);
   const [openTabs, setOpenTabs] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState<string | null>(null);
+  const [activeSubTab, setActiveSubTab] = useState<SubTab>('notes');
   const [loading, setLoading] = useState(true);
   const [editMode, setEditMode] = useState<Record<string, boolean>>({});
   const [editedContent, setEditedContent] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState<Record<string, boolean>>({});
   const [extractedEntities, setExtractedEntities] = useState<Record<string, any[]>>({});
+  const [patientData, setPatientData] = useState<Record<string, PatientInfo>>({});
   const { toast } = useToast();
 
   // Create a map of note data for quick access
   const noteDataMap = notes.reduce((acc, note) => {
-    acc[note.id] = { type: note.type, title: note.title };
+    const patient = patientData[note.patient_id];
+    const patientName = patient ? `${patient.first_name} ${patient.last_name}` : undefined;
+    
+    acc[note.id] = { 
+      type: note.type, 
+      title: note.title,
+      patientName
+    };
     return acc;
-  }, {} as Record<string, { type: string; title: string }>);
+  }, {} as Record<string, { type: string; title: string; patientName?: string }>);
 
   useEffect(() => {
     fetchNotes();
+    fetchPatientInfo();
   }, [patientId]);
+
+  const fetchPatientInfo = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('patients')
+        .select('id, first_name, last_name')
+        .eq('id', patientId)
+        .single();
+        
+      if (error) throw error;
+      
+      if (data) {
+        setPatientData(prev => ({
+          ...prev,
+          [data.id]: data
+        }));
+      }
+    } catch (error: any) {
+      console.error('Error fetching patient info:', error);
+    }
+  };
 
   const fetchNotes = async () => {
     try {
@@ -104,6 +144,9 @@ export function TabularNoteViewer({ patientId }: TabularNoteViewerProps) {
       // Initialize edit state
       setEditMode(prev => ({ ...prev, [noteId]: false }));
       setEditedContent(prev => ({ ...prev, [noteId]: note.content }));
+
+      // Reset to notes subtab when opening a new tab
+      setActiveSubTab('notes');
     }
   };
 
@@ -221,6 +264,9 @@ export function TabularNoteViewer({ patientId }: TabularNoteViewerProps) {
 
   // Get the active note
   const activeNote = activeTab ? notes.find(n => n.id === activeTab) || null : null;
+  
+  // Only show note content if the 'notes' subtab is active
+  const showNoteContent = activeSubTab === 'notes';
 
   return (
     <Card className="w-full border rounded-md shadow">
@@ -237,17 +283,47 @@ export function TabularNoteViewer({ patientId }: TabularNoteViewerProps) {
       
       {/* Tab Content */}
       <div className="min-h-[300px]">
-        <NoteContent 
-          note={activeNote}
-          isEditing={activeTab ? editMode[activeTab] : false}
-          editedContent={activeTab ? editedContent[activeTab] || '' : ''}
-          isSaving={activeTab ? saving[activeTab] || false : false}
-          extractedEntities={activeTab ? extractedEntities[activeTab] : undefined}
-          onContentChange={(content) => activeTab && handleContentChange(activeTab, content)}
-          onToggleEdit={() => activeTab && toggleEditMode(activeTab)}
-          onSave={() => activeTab && handleSaveNote(activeTab)}
-          onExtractEntities={() => activeTab && extractEntities(activeTab)}
-        />
+        {activeTab && (
+          <>
+            {/* SubTab Bar */}
+            <SubTabBar 
+              activeSubTab={activeSubTab}
+              onSelectSubTab={setActiveSubTab}
+            />
+            
+            {/* Content based on active subtab */}
+            {showNoteContent ? (
+              <NoteContent 
+                note={activeNote}
+                isEditing={activeTab ? editMode[activeTab] : false}
+                editedContent={activeTab ? editedContent[activeTab] || '' : ''}
+                isSaving={activeTab ? saving[activeTab] || false : false}
+                extractedEntities={activeTab ? extractedEntities[activeTab] : undefined}
+                onContentChange={(content) => activeTab && handleContentChange(activeTab, content)}
+                onToggleEdit={() => activeTab && toggleEditMode(activeTab)}
+                onSave={() => activeTab && handleSaveNote(activeTab)}
+                onExtractEntities={() => activeTab && extractEntities(activeTab)}
+              />
+            ) : (
+              <div className="p-4 text-center">
+                <p className="text-muted-foreground">
+                  {activeSubTab === 'medications' && "Medications view is coming soon"}
+                  {activeSubTab === 'conditions' && "Conditions view is coming soon"}
+                  {activeSubTab === 'labs' && "Labs view is coming soon"}
+                  {activeSubTab === 'imaging' && "Imaging view is coming soon"}
+                </p>
+              </div>
+            )}
+          </>
+        )}
+
+        {!activeTab && (
+          <div className="flex items-center justify-center h-[300px] p-8 text-center text-muted-foreground">
+            <div>
+              No note selected. Click on a note below to open it.
+            </div>
+          </div>
+        )}
       </div>
       
       {/* Available Notes List */}

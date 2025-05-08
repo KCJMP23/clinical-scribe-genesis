@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 interface NoteTabProps {
   noteId: string;
   title: string;
+  patientName?: string;
   isActive: boolean;
   isEdited: boolean;
   onActivate: (noteId: string) => void;
@@ -14,6 +15,7 @@ interface NoteTabProps {
 export function NoteTab({ 
   noteId, 
   title, 
+  patientName, 
   isActive, 
   isEdited, 
   onActivate, 
@@ -29,7 +31,7 @@ export function NoteTab({
       onClick={() => onActivate(noteId)}
     >
       <span className={`mr-1 ${isEdited ? 'text-amber-500' : ''}`}>
-        {title}
+        {patientName ? patientName : title}
       </span>
       <button 
         className="ml-2 text-muted-foreground hover:text-foreground"

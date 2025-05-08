@@ -6,7 +6,11 @@ interface TabBarProps {
   openTabs: string[];
   activeTab: string | null;
   maxTabs: number;
-  noteData: Record<string, { title: string; type: string }>;
+  noteData: Record<string, { 
+    title: string; 
+    type: string;
+    patientName?: string;
+  }>;
   editMode: Record<string, boolean>;
   onTabActivate: (noteId: string) => void;
   onTabClose: (noteId: string) => void;
@@ -34,6 +38,7 @@ export function TabBar({
               key={noteId}
               noteId={noteId}
               title={note?.type || 'Note'}
+              patientName={note?.patientName}
               isActive={isActive}
               isEdited={isEdited}
               onActivate={onTabActivate}
