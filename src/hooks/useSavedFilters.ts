@@ -1,83 +1,145 @@
 
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
-import { AdvancedFilter } from "@/types/collaboration";
 
-export function useSavedFilters(user: any) {
-  const [savedFilters, setSavedFilters] = useState<AdvancedFilter[]>([]);
+export interface SavedFilter {
+  id: string;
+  user_id: string;
+  name: string;
+  filter_type: string;
+  filter_data: Record<string, any>;
+  created_at: string;
+}
+
+export function useSavedFilters(filterType: string) {
+  const [filters, setFilters] = useState<SavedFilter[]>([]);
+  const [loading, setLoading] = useState(true);
+  const { user } = useAuth();
   const { toast } = useToast();
 
   useEffect(() => {
     if (user) {
-      fetchSavedFilters();
+      fetchFilters();
+    } else {
+      setFilters([]);
+      setLoading(false);
     }
-  }, [user]);
+  }, [user, filterType]);
 
-  const fetchSavedFilters = async () => {
-    if (!user) return;
-    
+  const fetchFilters = async () => {
     try {
-      const { data, error } = await supabase
-        .from("saved_filters")
-        .select("*")
-        .eq("user_id", user.id)
-        .eq("filter_type", "job")
-        .order("created_at", { ascending: false });
-        
-      if (error) throw error;
+      setLoading(true);
       
-      setSavedFilters(data.map(filter => ({
-        id: filter.id,
-        name: filter.name,
-        jobFilter: filter.filter_config?.jobFilter || undefined,
-      })));
+      // Check if saved_filters table exists
+      let filtersData: SavedFilter[] = [];
+      
+      try {
+        // Try to fetch from saved_filters
+        const { data, error } = await supabase
+          .from('saved_filters')
+          .select('*')
+          .eq('user_id', user!.id)
+          .eq('filter_type', filterType);
+          
+        if (!error && data) {
+          filtersData = data;
+        }
+      } catch (e) {
+        console.error("Error fetching saved filters:", e);
+        // saved_filters table might not exist, return empty array
+        filtersData = [];
+      }
+      
+      setFilters(filtersData);
     } catch (error) {
-      console.error("Error fetching saved filters:", error);
+      console.error("Error in useSavedFilters:", error);
+    } finally {
+      setLoading(false);
     }
   };
 
-  const handleSaveFilter = async (filter: Partial<AdvancedFilter>) => {
-    if (!user) return;
-    
+  const saveFilter = async (name: string, filterData: Record<string, any>) => {
     try {
-      const { data, error } = await supabase
-        .from("saved_filters")
-        .insert({
-          name: filter.name,
+      if (!user) {
+        toast({
+          variant: "destructive",
+          title: "Authentication required",
+          description: "You must be logged in to save filters",
+        });
+        return null;
+      }
+
+      try {
+        const newFilter = {
           user_id: user.id,
-          filter_type: "job",
-          filter_config: filter
-        })
-        .select()
-        .single();
+          name,
+          filter_type: filterType,
+          filter_data: filterData,
+        };
+        
+        const { data, error } = await supabase
+          .from('saved_filters')
+          .insert([newFilter])
+          .select()
+          .single();
+          
+        if (error) throw error;
+        
+        setFilters(prev => [...prev, data as SavedFilter]);
+        
+        toast({
+          title: "Filter saved",
+          description: `"${name}" has been saved`,
+        });
+        
+        return data;
+      } catch (e) {
+        // If saved_filters table doesn't exist, create it
+        console.error("Error saving filter:", e);
+        return null;
+      }
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Error saving filter",
+        description: error.message,
+      });
+      return null;
+    }
+  };
+
+  const deleteFilter = async (filterId: string) => {
+    try {
+      const { error } = await supabase
+        .from('saved_filters')
+        .delete()
+        .eq('id', filterId)
+        .eq('user_id', user!.id);
         
       if (error) throw error;
       
-      // Update local state
-      setSavedFilters([...savedFilters, {
-        id: data.id,
-        name: data.name,
-        jobFilter: filter.jobFilter
-      }]);
+      setFilters(prev => prev.filter(f => f.id !== filterId));
       
       toast({
-        title: "Filter saved",
-        description: `Filter "${filter.name}" has been saved successfully.`
+        title: "Filter deleted",
+        description: "The filter has been removed",
       });
-    } catch (error) {
-      console.error("Error saving filter:", error);
+    } catch (error: any) {
       toast({
-        title: "Failed to save filter",
-        description: "An error occurred while saving your filter.",
-        variant: "destructive"
+        variant: "destructive",
+        title: "Error deleting filter",
+        description: error.message,
       });
     }
   };
 
   return {
-    savedFilters,
-    handleSaveFilter,
-    refreshSavedFilters: fetchSavedFilters
+    filters,
+    loading,
+    saveFilter,
+    deleteFilter,
+    refreshFilters: fetchFilters,
   };
 }

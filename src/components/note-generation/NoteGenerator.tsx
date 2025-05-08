@@ -33,12 +33,29 @@ export function NoteGenerator({ patientId, onNoteGenerated, onNoteTypeChange }: 
       if (!user) return;
       
       try {
-        // Using a more reliable approach to fetch preferences
-        const { data: preferenceData, error } = await supabase
-          .from('user_preferences')
-          .select('settings')
-          .eq('user_id', user.id)
-          .maybeSingle();
+        // Check if user_preferences table exists
+        let preferenceData = null;
+        let error = null;
+        
+        try {
+          // Try to fetch from user_preferences first
+          const result = await supabase
+            .from('user_preferences')
+            .select('settings')
+            .eq('user_id', user.id)
+            .maybeSingle();
+            
+          preferenceData = result.data;
+          error = result.error;
+        } catch (e) {
+          console.error("Error fetching from user_preferences:", e);
+          // If user_preferences doesn't exist, default to the first note type
+          setSelectedNoteType(NOTE_TYPES[0].id);
+          if (onNoteTypeChange) {
+            onNoteTypeChange(NOTE_TYPES[0].id);
+          }
+          return;
+        }
           
         if (preferenceData?.settings?.defaultNoteType && !error) {
           setSelectedNoteType(preferenceData.settings.defaultNoteType);
@@ -97,15 +114,19 @@ export function NoteGenerator({ patientId, onNoteGenerated, onNoteTypeChange }: 
       let detailLevel = "medium"; // Default
       
       if (user) {
-        // Updated query to use the correct table
-        const { data: preferenceData } = await supabase
-          .from('user_preferences')
-          .select('settings')
-          .eq('user_id', user.id)
-          .maybeSingle();
-          
-        if (preferenceData?.settings?.detailLevel) {
-          detailLevel = preferenceData.settings.detailLevel;
+        try {
+          // Try to fetch from user_preferences
+          const result = await supabase
+            .from('user_preferences')
+            .select('settings')
+            .eq('user_id', user.id)
+            .maybeSingle();
+            
+          if (result.data?.settings?.detailLevel) {
+            detailLevel = result.data.settings.detailLevel;
+          }
+        } catch (e) {
+          console.error("Error fetching detail level:", e);
         }
       }
       

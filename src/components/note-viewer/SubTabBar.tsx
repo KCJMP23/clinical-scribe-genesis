@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
 export type SubTabType = 'notes' | 'encounters' | 'summary' | 'images' | 'labs' | 
                     'episodes' | 'media' | 'medications' | 'conditions' | 
                     'procedures' | 'snapshot' | 'allergies' | 'consultations' | 
-                    'vitals' | 'genetics';
+                    'vitals' | 'genetics' | 'imaging'; // Added imaging to fix type error
 
 interface SubTabBarProps {
   activeSubTab: SubTabType;
@@ -53,6 +53,7 @@ export function SubTabBar({ activeSubTab, onSelectSubTab }: SubTabBarProps) {
     { id: 'media', label: 'Media', icon: <Film className="h-4 w-4" /> },
     { id: 'genetics', label: 'Genetics', icon: <Dna className="h-4 w-4" /> },
     { id: 'snapshot', label: 'Snapshot', icon: <User className="h-4 w-4" /> },
+    { id: 'imaging', label: 'Imaging', icon: <Image className="h-4 w-4" /> }, // Add imaging tab explicitly
   ];
 
   return (

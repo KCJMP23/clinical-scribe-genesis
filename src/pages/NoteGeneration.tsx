@@ -4,6 +4,7 @@ import { Layout } from "@/components/layout/Layout";
 import { NoteGenerator } from "@/components/note-generation/NoteGenerator";
 import { BatchNoteGenerator } from "@/components/note-generation/BatchNoteGenerator";
 import { ExportOptions } from "@/components/note-generation/ExportOptions";
+import { BulkRecordEnhancer } from "@/components/utils/BulkRecordEnhancer";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
@@ -88,6 +89,7 @@ export default function NoteGeneration() {
           <TabsList className={`mb-4 ${isMobile ? 'w-full' : ''}`}>
             <TabsTrigger value="single" className={isMobile ? "flex-1" : ""}>Single Patient</TabsTrigger>
             <TabsTrigger value="batch" className={isMobile ? "flex-1" : ""}>Batch Generation</TabsTrigger>
+            <TabsTrigger value="enhance" className={isMobile ? "flex-1" : ""}>Enhance Records</TabsTrigger>
             <TabsTrigger value="export" className={isMobile ? "flex-1" : ""}>Export Data</TabsTrigger>
           </TabsList>
           
@@ -180,6 +182,10 @@ export default function NoteGeneration() {
             />
           </TabsContent>
 
+          <TabsContent value="enhance" className="space-y-4">
+            <BulkRecordEnhancer />
+          </TabsContent>
+          
           <TabsContent value="export" className="space-y-4">
             <div className={`grid gap-6 ${isMobile ? 'grid-cols-1' : 'md:grid-cols-2'}`}>
               <Card>
