@@ -33,16 +33,17 @@ export function NoteGenerator({ patientId, onNoteGenerated, onNoteTypeChange }: 
       if (!user) return;
       
       try {
-        const { data, error } = await supabase
-          .from('preferences')
-          .select('generation')
+        // Using a more reliable approach to fetch preferences
+        const { data: preferenceData, error } = await supabase
+          .from('user_preferences')
+          .select('settings')
           .eq('user_id', user.id)
-          .single();
+          .maybeSingle();
           
-        if (data?.generation?.defaultNoteType && !error) {
-          setSelectedNoteType(data.generation.defaultNoteType);
+        if (preferenceData?.settings?.defaultNoteType && !error) {
+          setSelectedNoteType(preferenceData.settings.defaultNoteType);
           if (onNoteTypeChange) {
-            onNoteTypeChange(data.generation.defaultNoteType);
+            onNoteTypeChange(preferenceData.settings.defaultNoteType);
           }
         } else {
           // If no preference found or error, set to first note type
@@ -96,14 +97,15 @@ export function NoteGenerator({ patientId, onNoteGenerated, onNoteTypeChange }: 
       let detailLevel = "medium"; // Default
       
       if (user) {
-        const { data } = await supabase
-          .from('preferences')
-          .select('generation')
+        // Updated query to use the correct table
+        const { data: preferenceData } = await supabase
+          .from('user_preferences')
+          .select('settings')
           .eq('user_id', user.id)
-          .single();
+          .maybeSingle();
           
-        if (data?.generation?.detailLevel) {
-          detailLevel = data.generation.detailLevel;
+        if (preferenceData?.settings?.detailLevel) {
+          detailLevel = preferenceData.settings.detailLevel;
         }
       }
       
