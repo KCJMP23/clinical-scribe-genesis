@@ -1,12 +1,12 @@
 
 import React, { useState, useEffect } from "react";
 import { useAuth } from "@/contexts/AuthContext";
-import { ShareDialogHeader } from "./ShareDialogHeader";
-import { ShareDialogFooter } from "./ShareDialogFooter";
-import { ShareUserForm } from "./ShareUserForm";
-import { SharedUsersList } from "./SharedUsersList";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useSharedUsers } from "@/hooks/useSharedUsers";
+import { ShareDialogHeader } from "@/components/collaboration/ShareDialogHeader";
+import { ShareDialogFooter } from "@/components/collaboration/ShareDialogFooter";
+import { ShareUserForm } from "@/components/collaboration/ShareUserForm";
+import { SharedUsersList } from "@/components/collaboration/SharedUsersList";
 
 export interface ShareDialogProps {
   jobId: string;
