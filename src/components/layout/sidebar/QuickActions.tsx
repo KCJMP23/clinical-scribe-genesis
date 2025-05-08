@@ -13,12 +13,12 @@ import {
 export function QuickActions() {
   return (
     <SidebarGroup>
-      <SidebarGroupLabel className="text-brand-dark-purple font-medium">Quick Actions</SidebarGroupLabel>
+      <SidebarGroupLabel className="text-white font-medium">Quick Actions</SidebarGroupLabel>
       <SidebarGroupContent>
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton asChild>
-              <Link to="/patients/search" className="flex items-center gap-3">
+              <Link to="/patients/search" className="flex items-center gap-3 text-white hover:text-white">
                 <Search className="h-5 w-5 text-brand-bright-blue" />
                 <span>Search Patients</span>
               </Link>
@@ -26,7 +26,7 @@ export function QuickActions() {
           </SidebarMenuItem>
           <SidebarMenuItem>
             <SidebarMenuButton asChild>
-              <Link to="/patients/new" className="flex items-center gap-3">
+              <Link to="/patients/new" className="flex items-center gap-3 text-white hover:text-white">
                 <PlusCircle className="h-5 w-5 text-brand-bright-blue" />
                 <span>Add New Patient</span>
               </Link>

@@ -24,14 +24,14 @@ export function SidebarFooterContent() {
       <SidebarMenu>
         <SidebarMenuItem>
           <SidebarMenuButton asChild>
-            <Link to="/profile" className="flex items-center gap-3">
+            <Link to="/profile" className="flex items-center gap-3 text-white hover:text-white">
               <User className="h-5 w-5" />
               <span>Profile</span>
             </Link>
           </SidebarMenuButton>
         </SidebarMenuItem>
         <SidebarMenuItem>
-          <SidebarMenuButton onClick={handleSignOut}>
+          <SidebarMenuButton onClick={handleSignOut} className="text-white hover:text-white">
             <div className="flex items-center gap-3">
               <LogOut className="h-5 w-5" />
               <span>Sign out</span>

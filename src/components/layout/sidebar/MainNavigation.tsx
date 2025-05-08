@@ -15,7 +15,7 @@ export function MainNavigation({ className, ...props }: MainNavigationProps) {
         to="/dashboard"
         className={({ isActive }) =>
           cn(
-            "sidebar-nav-item",
+            "sidebar-nav-item text-white",
             isActive ? "active" : ""
           )
         }
@@ -27,7 +27,7 @@ export function MainNavigation({ className, ...props }: MainNavigationProps) {
         to="/patients"
         className={({ isActive }) =>
           cn(
-            "sidebar-nav-item",
+            "sidebar-nav-item text-white",
             isActive ? "active" : ""
           )
         }
@@ -39,7 +39,7 @@ export function MainNavigation({ className, ...props }: MainNavigationProps) {
         to="/healthcare-api"
         className={({ isActive }) =>
           cn(
-            "sidebar-nav-item",
+            "sidebar-nav-item text-white",
             isActive ? "active" : ""
           )
         }
@@ -51,7 +51,7 @@ export function MainNavigation({ className, ...props }: MainNavigationProps) {
         to="/generate"
         className={({ isActive }) =>
           cn(
-            "sidebar-nav-item",
+            "sidebar-nav-item text-white",
             isActive ? "active" : ""
           )
         }
@@ -63,7 +63,7 @@ export function MainNavigation({ className, ...props }: MainNavigationProps) {
         to="/note-generation"
         className={({ isActive }) =>
           cn(
-            "sidebar-nav-item",
+            "sidebar-nav-item text-white",
             isActive ? "active" : ""
           )
         }
@@ -75,7 +75,7 @@ export function MainNavigation({ className, ...props }: MainNavigationProps) {
         to="/new-patient"
         className={({ isActive }) =>
           cn(
-            "sidebar-nav-item",
+            "sidebar-nav-item text-white",
             isActive ? "active" : ""
           )
         }
@@ -87,7 +87,7 @@ export function MainNavigation({ className, ...props }: MainNavigationProps) {
         to="/history"
         className={({ isActive }) =>
           cn(
-            "sidebar-nav-item",
+            "sidebar-nav-item text-white",
             isActive ? "active" : ""
           )
         }
@@ -100,7 +100,7 @@ export function MainNavigation({ className, ...props }: MainNavigationProps) {
           to="/settings"
           className={({ isActive }) =>
             cn(
-              "sidebar-nav-item",
+              "sidebar-nav-item text-white",
               isActive ? "active" : ""
             )
           }

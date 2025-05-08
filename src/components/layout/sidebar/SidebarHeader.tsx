@@ -8,10 +8,10 @@ export function SidebarHeaderContent() {
     <UISidebarHeader className="h-16">
       <div className="flex h-full items-center px-4">
         <div className="flex items-center gap-2">
-          <div className="h-8 w-8 rounded-full bg-brand-dark-purple flex items-center justify-center">
-            <span className="font-bold text-primary-foreground">IC</span>
+          <div className="h-8 w-8 rounded-full bg-white flex items-center justify-center">
+            <span className="font-bold text-brand-dark-purple">IC</span>
           </div>
-          <span className="font-semibold text-lg text-brand-dark-purple">INTELLIC</span>
+          <span className="font-semibold text-lg text-white">INTELLIC</span>
         </div>
       </div>
     </UISidebarHeader>
