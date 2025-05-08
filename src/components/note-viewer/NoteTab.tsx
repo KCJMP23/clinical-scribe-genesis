@@ -23,14 +23,15 @@ export function NoteTab({
 }: NoteTabProps) {
   return (
     <div 
-      className={`flex items-center px-3 py-1.5 rounded-md text-sm cursor-pointer ${
+      className={cn(
+        "flex items-center px-3 py-1.5 rounded-md text-sm cursor-pointer",
         isActive 
           ? 'bg-white dark:bg-slate-800 shadow-sm border' 
           : 'hover:bg-muted'
-      }`}
+      )}
       onClick={() => onActivate(noteId)}
     >
-      <span className={`mr-1 ${isEdited ? 'text-amber-500' : ''}`}>
+      <span className={cn("mr-1", isEdited ? 'text-amber-500' : '')}>
         {patientName ? patientName : title}
       </span>
       <button 
