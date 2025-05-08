@@ -11,4 +11,5 @@ export const NOTE_TYPES = [
   { id: "Pathology Report", label: "Pathology Report" },
   { id: "Neurology Consult", label: "Neurology Consultation" },
   { id: "Emergency Department Note", label: "ED Note" },
+  { id: "Narrative Note", label: "Narrative Note" },
 ];

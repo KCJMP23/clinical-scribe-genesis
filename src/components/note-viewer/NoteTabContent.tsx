@@ -14,17 +14,21 @@ interface Note {
   updated_at: string;
 }
 
+// Expanded subtab types to match Epic-style chart review
+type SubTabType = 'notes' | 'encounters' | 'summary' | 'images' | 'labs' | 
+                  'episodes' | 'media' | 'medications' | 'conditions' | 'procedures' | 'snapshot';
+
 interface NoteTabContentProps {
   note: Note;
   isEditing: boolean;
   editedContent: string;
   isSaving: boolean;
-  activeSubTab: 'notes' | 'medications' | 'conditions' | 'labs' | 'imaging';
+  activeSubTab: SubTabType;
   extractedEntities?: any[];
   onContentChange: (content: string) => void;
   onToggleEdit: () => void;
   onSave: () => void;
-  onTabChange: (tab: 'notes' | 'medications' | 'conditions' | 'labs' | 'imaging') => void;
+  onTabChange: (tab: SubTabType) => void;
   onExtractEntities: () => void;
 }
 
@@ -69,7 +73,13 @@ export function NoteTabContent({
             {activeSubTab === 'medications' && "Medications view is coming soon"}
             {activeSubTab === 'conditions' && "Conditions view is coming soon"}
             {activeSubTab === 'labs' && "Labs view is coming soon"}
-            {activeSubTab === 'imaging' && "Imaging view is coming soon"}
+            {activeSubTab === 'images' && "Images view is coming soon"}
+            {activeSubTab === 'encounters' && "Encounters view is coming soon"}
+            {activeSubTab === 'summary' && "Summary view is coming soon"}
+            {activeSubTab === 'episodes' && "Episodes view is coming soon"}
+            {activeSubTab === 'media' && "Media view is coming soon"}
+            {activeSubTab === 'procedures' && "Procedures view is coming soon"}
+            {activeSubTab === 'snapshot' && "Patient snapshot is coming soon"}
           </p>
         </div>
       )}

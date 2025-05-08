@@ -21,6 +21,12 @@ export function NoteTab({
   onActivate, 
   onClose 
 }: NoteTabProps) {
+  // Determine what to display on tab - prefer patient name when available
+  const tabText = patientName || title;
+  
+  // If we have both patient name and title/type, show the type in a smaller format
+  const hasDetailedInfo = patientName && title;
+  
   return (
     <div 
       className={cn(
@@ -31,9 +37,20 @@ export function NoteTab({
       )}
       onClick={() => onActivate(noteId)}
     >
-      <span className={cn("mr-1", isEdited ? 'text-amber-500' : '')}>
-        {patientName ? patientName : title}
-      </span>
+      <div className="flex flex-col mr-1">
+        {/* Main tab text - either patient name or title */}
+        <span className={cn(isEdited ? 'text-amber-500' : '')}>
+          {tabText}
+        </span>
+        
+        {/* Optional secondary text showing note type if patient name is shown as primary */}
+        {hasDetailedInfo && (
+          <span className="text-xs text-muted-foreground">
+            {title}
+          </span>
+        )}
+      </div>
+      
       <button 
         className="ml-2 text-muted-foreground hover:text-foreground"
         onClick={(e) => {
