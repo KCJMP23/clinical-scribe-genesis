@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Progress } from "@/components/ui/progress";
 import { format } from "date-fns";
 import { ExternalLink, Clock, Calendar, Share2, Users, User } from "lucide-react";
-import { ShareJobDialog } from "@/components/collaboration/ShareJobDialog";
+import { ShareJobDialog } from "@/components/history/ShareJobDialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useIsMobile } from "@/hooks/use-mobile";
 
@@ -38,6 +38,7 @@ interface GenerationHistoryItemProps {
   showShareButton?: boolean;
   showOwner?: boolean;
   isShared?: boolean;
+  onShareClick?: (id: string) => void;
 }
 
 export function GenerationHistoryItem({ 
@@ -45,7 +46,8 @@ export function GenerationHistoryItem({
   onViewDetails,
   showShareButton = false,
   showOwner = false,
-  isShared = false
+  isShared = false,
+  onShareClick
 }: GenerationHistoryItemProps) {
   const [isShareDialogOpen, setIsShareDialogOpen] = useState(false);
   const isMobile = useIsMobile();
@@ -85,6 +87,15 @@ export function GenerationHistoryItem({
       return `${names[0][0]}${names[1][0]}`.toUpperCase();
     }
     return name.substring(0, 2).toUpperCase();
+  };
+
+  const handleShareButtonClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (onShareClick) {
+      onShareClick(job.id);
+    } else {
+      setIsShareDialogOpen(true);
+    }
   };
   
   return (
@@ -174,10 +185,7 @@ export function GenerationHistoryItem({
                 variant="outline"
                 size={isMobile ? "sm" : "sm"}
                 className={isMobile ? "text-xs py-1 px-3 h-8 flex-1" : ""}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setIsShareDialogOpen(true);
-                }}
+                onClick={handleShareButtonClick}
               >
                 <Share2 className={`${isMobile ? 'h-3 w-3' : 'h-4 w-4'} mr-2`} />
                 Share Job
@@ -187,12 +195,12 @@ export function GenerationHistoryItem({
         </CardFooter>
       </Card>
       
-      {showShareButton && (
+      {showShareButton && !onShareClick && (
         <ShareJobDialog
           jobId={job.id}
           jobTitle={job.title}
-          open={isShareDialogOpen}
-          onOpenChange={setIsShareDialogOpen}
+          isOpen={isShareDialogOpen}
+          onClose={() => setIsShareDialogOpen(false)}
         />
       )}
     </>

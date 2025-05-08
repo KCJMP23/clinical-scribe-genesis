@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 import { useJobsData } from "./useJobsData";
 import { useSharedJobsData } from "./useSharedJobsData";
-import { useSavedFilters } from "./useSavedFilters";
+import { useSavedFilters, SavedFilter } from "./useSavedFilters";
 import { GenerationJob } from "@/components/history/GenerationHistoryItem";
 import { AdvancedFilter } from "@/types/collaboration";
 
@@ -25,9 +25,9 @@ export function useHistoryJobs(user: any) {
   } = useSharedJobsData(user);
   
   const {
-    savedFilters,
-    handleSaveFilter
-  } = useSavedFilters(user);
+    filters: savedFilters,
+    saveFilter,
+  } = useSavedFilters('job');
 
   // Apply search and advanced filters to jobs
   useEffect(() => {
@@ -93,6 +93,13 @@ export function useHistoryJobs(user: any) {
     setActiveFilters({});
   };
 
+  const handleSaveFilter = (filter: Partial<AdvancedFilter>) => {
+    if (filter.name && typeof filter.jobFilter === 'object') {
+      return saveFilter(filter.name, filter.jobFilter);
+    }
+    return null;
+  };
+
   return {
     jobs,
     sharedJobs,
@@ -100,7 +107,7 @@ export function useHistoryJobs(user: any) {
     loading,
     loadingShared,
     activeTab,
-    savedFilters,
+    savedFilters: savedFilters as AdvancedFilter[],
     activeFilters,
     searchTerm,
     handleTabChange,

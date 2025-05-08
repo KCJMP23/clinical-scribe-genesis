@@ -49,6 +49,8 @@ export interface AdvancedFilter {
     status?: string[];
     dateRange?: [string, string];
   };
+  filter_data?: Record<string, any>;
+  filter_type?: string;
 }
 
 // Types added for job comments table structure

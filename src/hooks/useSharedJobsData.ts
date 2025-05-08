@@ -19,51 +19,39 @@ export function useSharedJobsData(user: any) {
     if (!user) return;
     
     try {
-      setLoading(true);
-      
-      // First get all jobs shared with me
-      const { data: sharedJobsData, error: sharedError } = await supabase
+      // Query the shared_jobs table to get jobs shared with the current user
+      const { data: sharedJobsData, error: sharedJobsError } = await supabase
         .from("shared_jobs")
-        .select("job_id, permissions")
-        .eq("shared_with_id", user.id);
-        
-      if (sharedError) throw sharedError;
-      
-      if (sharedJobsData.length === 0) {
-        setSharedJobs([]);
-        setLoading(false);
-        return;
-      }
-      
-      // Then fetch the actual job details
-      const jobIds = sharedJobsData.map(shared => shared.job_id);
-      
-      const { data: jobsData, error: jobsError } = await supabase
-        .from("generation_jobs")
         .select(`
-          *,
-          profiles:user_id (
-            id,
-            username,
-            full_name,
-            avatar_url
+          job_id,
+          permissions as shared_permissions,
+          generation_jobs!inner(
+            *,
+            profiles:user_id(
+              id,
+              username,
+              full_name,
+              avatar_url
+            )
           )
         `)
-        .in("id", jobIds)
-        .order("created_at", { ascending: false });
+        .eq("shared_with_id", user.id);
+
+      if (sharedJobsError) throw sharedJobsError;
+
+      // Transform the data to match GenerationJob structure
+      if (sharedJobsData) {
+        const transformedJobs: GenerationJob[] = sharedJobsData.map((item: any) => {
+          const job = item.generation_jobs;
+          return {
+            ...job,
+            shared_permissions: item.shared_permissions,
+            profiles: job.profiles
+          } as GenerationJob;
+        });
         
-      if (jobsError) throw jobsError;
-      
-      // Merge the permissions data with the job data
-      const enhancedJobs = jobsData.map(job => {
-        const sharedInfo = sharedJobsData.find(shared => shared.job_id === job.id);
-        return {
-          ...job,
-          shared_permissions: sharedInfo?.permissions
-        };
-      });
-      
-      setSharedJobs(enhancedJobs as GenerationJob[]);
+        setSharedJobs(transformedJobs);
+      }
     } catch (error: any) {
       console.error("Error fetching shared jobs:", error.message);
       toast({
@@ -71,6 +59,7 @@ export function useSharedJobsData(user: any) {
         title: "Error",
         description: "Failed to load shared jobs"
       });
+      setSharedJobs([]);
     } finally {
       setLoading(false);
     }

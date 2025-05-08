@@ -1,134 +1,117 @@
 
-import { useEffect } from "react";
-import { Card } from "@/components/ui/card";
+import React, { useState, useEffect } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { supabase } from "@/integrations/supabase/client";
+import { NoteTab } from "./NoteTab";
 import { TabBar } from "./TabBar";
-import { NoteList } from "./NoteList";
+import { SubTabBar } from "./SubTabBar";
 import { NoteTabContent } from "./NoteTabContent";
-import { useNoteTabs } from "@/hooks/useNoteTabs";
-import { useNoteOperations } from "@/hooks/useNoteOperations";
+import { NoteList } from "./NoteList";
+import { NoteContent } from "./NoteContent";
+
+export type TabType = "all" | "soap" | "progress" | "consult" | "discharge" | "h&p";
+export type SubTabType = "summary" | "detail" | "latest";
 
 interface TabularNoteViewerProps {
   patientId: string;
 }
 
 export function TabularNoteViewer({ patientId }: TabularNoteViewerProps) {
-  // Maximum number of open tabs
-  const MAX_TABS = 5;
+  const [activeTab, setActiveTab] = useState<TabType>("all");
+  const [activeSubTab, setActiveSubTab] = useState<SubTabType>("latest");
+  const [notes, setNotes] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedNote, setSelectedNote] = useState<any | null>(null);
 
-  const {
-    notes,
-    loading,
-    patientData,
-    fetchNotes,
-    fetchPatientInfo,
-    saveNote,
-    extractEntities
-  } = useNoteOperations();
-
-  const {
-    openTabs,
-    activeTab,
-    activeSubTab,
-    editMode,
-    editedContent,
-    saving,
-    extractedEntities,
-    setActiveTab,
-    setActiveSubTab,
-    handleOpenTab,
-    handleCloseTab,
-    toggleEditMode,
-    handleContentChange,
-    setSavingState,
-    setNoteEntities
-  } = useNoteTabs(notes, MAX_TABS);
-
-  // Create a map of note data for quick access
-  const noteDataMap = notes.reduce((acc, note) => {
-    const patient = patientData[note.patient_id];
-    const patientName = patient ? `${patient.first_name} ${patient.last_name}` : undefined;
-    
-    acc[note.id] = { 
-      type: note.type, 
-      title: note.title,
-      patientName
-    };
-    return acc;
-  }, {} as Record<string, { type: string; title: string; patientName?: string }>);
-
-  // Load notes when patient ID changes
   useEffect(() => {
-    fetchNotes(patientId);
-    fetchPatientInfo(patientId);
-  }, [patientId]);
-
-  // Handle saving a note
-  const handleSaveNote = async (noteId: string) => {
-    setSavingState(noteId, true);
-    const success = await saveNote(noteId, editedContent[noteId]);
-    if (success) {
-      toggleEditMode(noteId);
+    if (patientId) {
+      fetchPatientNotes();
     }
-    setSavingState(noteId, false);
+  }, [patientId, activeTab]);
+
+  const fetchPatientNotes = async () => {
+    try {
+      setLoading(true);
+      let query = supabase
+        .from("medical_notes")
+        .select("*")
+        .eq("patient_id", patientId)
+        .order("created_at", { ascending: false });
+      
+      if (activeTab !== "all") {
+        // Map the tab name to the appropriate note type filter
+        const typeFilter = getTypeFilterFromTab(activeTab);
+        query = query.eq("type", typeFilter);
+      }
+
+      const { data, error } = await query;
+      if (error) throw error;
+      
+      setNotes(data || []);
+      
+      // Select the first note by default if available and if no note is currently selected
+      if (data && data.length > 0 && !selectedNote) {
+        setSelectedNote(data[0]);
+      }
+    } catch (error) {
+      console.error("Error fetching patient notes:", error);
+    } finally {
+      setLoading(false);
+    }
   };
 
-  // Handle extracting entities
-  const handleExtractEntities = async (noteId: string) => {
-    const note = notes.find(n => n.id === noteId);
-    if (!note) return;
-    
-    const entities = await extractEntities(note.content);
-    setNoteEntities(noteId, entities);
+  const getTypeFilterFromTab = (tab: TabType): string => {
+    switch (tab) {
+      case "soap": return "SOAP Note";
+      case "progress": return "Progress Note";
+      case "consult": return "Consultation Note";
+      case "discharge": return "Discharge Summary";
+      case "h&p": return "History and Physical";
+      default: return "";
+    }
   };
 
-  // Get the active note
-  const activeNote = activeTab ? notes.find(n => n.id === activeTab) || null : null;
+  const handleTabChange = (tab: TabType) => {
+    setActiveTab(tab);
+    setSelectedNote(null); // Reset selected note when changing tabs
+  };
+
+  const handleSubTabChange = (tab: SubTabType) => {
+    setActiveSubTab(tab);
+  };
+
+  const handleNoteSelect = (note: any) => {
+    setSelectedNote(note);
+  };
 
   return (
-    <Card className="w-full border rounded-md shadow">
-      {/* Tab Bar */}
-      <TabBar 
-        openTabs={openTabs}
-        activeTab={activeTab}
-        maxTabs={MAX_TABS}
-        noteData={noteDataMap}
-        editMode={editMode}
-        onTabActivate={setActiveTab}
-        onTabClose={handleCloseTab}
-      />
-      
-      {/* Tab Content */}
-      <div className="min-h-[300px]">
-        {activeTab && activeNote ? (
-          <NoteTabContent 
-            note={activeNote}
-            isEditing={editMode[activeTab]}
-            editedContent={editedContent[activeTab] || ''}
-            isSaving={saving[activeTab] || false}
-            activeSubTab={activeSubTab}
-            extractedEntities={extractedEntities[activeTab]}
-            onContentChange={(content) => handleContentChange(activeTab, content)}
-            onToggleEdit={() => toggleEditMode(activeTab)}
-            onSave={() => handleSaveNote(activeTab)}
-            onTabChange={setActiveSubTab}
-            onExtractEntities={() => handleExtractEntities(activeTab)}
+    <Card className="border-none shadow-none">
+      <CardHeader className="px-0 pt-0 pb-3">
+        <CardTitle className="text-2xl font-bold">Medical Notes</CardTitle>
+      </CardHeader>
+      <CardContent className="p-0">
+        <TabBar activeTab={activeTab} onTabChange={handleTabChange} />
+        
+        <SubTabBar 
+          activeSubTab={activeSubTab} 
+          onSubTabChange={handleSubTabChange} 
+        />
+        
+        <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-6">
+          <NoteList 
+            notes={notes}
+            loading={loading}
+            selectedNote={selectedNote}
+            onNoteSelect={handleNoteSelect}
+            activeTab={activeTab}
           />
-        ) : (
-          <div className="flex items-center justify-center h-[300px] p-8 text-center text-muted-foreground">
-            <div>
-              No note selected. Click on a note below to open it.
-            </div>
+          
+          <div className="md:col-span-2">
+            <NoteContent note={selectedNote} loading={loading} />
           </div>
-        )}
-      </div>
-      
-      {/* Available Notes List */}
-      <NoteList 
-        notes={notes}
-        openTabs={openTabs}
-        activeTab={activeTab}
-        onNoteSelect={handleOpenTab}
-      />
+        </div>
+      </CardContent>
     </Card>
   );
 }

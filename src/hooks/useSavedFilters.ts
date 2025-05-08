@@ -32,29 +32,23 @@ export function useSavedFilters(filterType: string) {
     try {
       setLoading(true);
       
-      // Check if saved_filters table exists
-      let filtersData: SavedFilter[] = [];
+      const { data, error } = await supabase
+        .from('saved_filters')
+        .select('*')
+        .eq('user_id', user!.id)
+        .eq('filter_type', filterType);
+        
+      if (error) throw error;
       
-      try {
-        // Try to fetch from saved_filters
-        const { data, error } = await supabase
-          .from('saved_filters')
-          .select('*')
-          .eq('user_id', user!.id)
-          .eq('filter_type', filterType);
-          
-        if (!error && data) {
-          filtersData = data;
-        }
-      } catch (e) {
-        console.error("Error fetching saved filters:", e);
-        // saved_filters table might not exist, return empty array
-        filtersData = [];
-      }
-      
-      setFilters(filtersData);
+      setFilters(data as SavedFilter[]);
     } catch (error) {
-      console.error("Error in useSavedFilters:", error);
+      console.error("Error fetching saved filters:", error);
+      toast({
+        variant: "destructive",
+        title: "Error fetching filters",
+        description: "Could not load your saved filters"
+      });
+      setFilters([]);
     } finally {
       setLoading(false);
     }
@@ -71,35 +65,29 @@ export function useSavedFilters(filterType: string) {
         return null;
       }
 
-      try {
-        const newFilter = {
-          user_id: user.id,
-          name,
-          filter_type: filterType,
-          filter_data: filterData,
-        };
+      const newFilter = {
+        user_id: user.id,
+        name,
+        filter_type: filterType,
+        filter_data: filterData,
+      };
+      
+      const { data, error } = await supabase
+        .from('saved_filters')
+        .insert([newFilter])
+        .select()
+        .single();
         
-        const { data, error } = await supabase
-          .from('saved_filters')
-          .insert([newFilter])
-          .select()
-          .single();
-          
-        if (error) throw error;
-        
-        setFilters(prev => [...prev, data as SavedFilter]);
-        
-        toast({
-          title: "Filter saved",
-          description: `"${name}" has been saved`,
-        });
-        
-        return data;
-      } catch (e) {
-        // If saved_filters table doesn't exist, create it
-        console.error("Error saving filter:", e);
-        return null;
-      }
+      if (error) throw error;
+      
+      setFilters(prev => [...prev, data as SavedFilter]);
+      
+      toast({
+        title: "Filter saved",
+        description: `"${name}" has been saved`,
+      });
+      
+      return data;
     } catch (error: any) {
       toast({
         variant: "destructive",
