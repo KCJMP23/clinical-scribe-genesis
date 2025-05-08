@@ -56,15 +56,15 @@ export function SubTabBar({ activeSubTab, onSelectSubTab }: SubTabBarProps) {
   ];
 
   return (
-    <div className="flex items-center border-b overflow-x-auto hide-scrollbar">
+    <div className="flex items-center border-b overflow-x-auto hide-scrollbar bg-background/80 backdrop-blur-sm">
       {tabs.map((tab) => (
         <button
           key={tab.id}
           className={cn(
-            "flex items-center gap-1.5 px-3 py-2 text-sm font-medium border-b-2 transition-colors",
+            "flex items-center gap-1.5 px-3 py-2 text-sm font-medium border-b-2 transition-all",
             activeSubTab === tab.id
               ? "border-primary text-primary"
-              : "border-transparent text-muted-foreground hover:text-foreground"
+              : "border-transparent text-muted-foreground hover:text-foreground hover:bg-background/60"
           )}
           onClick={() => onSelectSubTab(tab.id)}
         >

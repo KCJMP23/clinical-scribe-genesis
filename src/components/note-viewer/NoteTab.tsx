@@ -30,16 +30,16 @@ export function NoteTab({
   return (
     <div 
       className={cn(
-        "flex items-center px-3 py-1.5 rounded-md text-sm cursor-pointer",
+        "flex items-center px-3 py-1.5 rounded-lg text-sm cursor-pointer transition-all",
         isActive 
-          ? 'bg-white dark:bg-slate-800 shadow-sm border' 
-          : 'hover:bg-muted'
+          ? 'frosted-panel shadow-sm border-primary/20' 
+          : 'hover:bg-background/80 hover:backdrop-blur-sm'
       )}
       onClick={() => onActivate(noteId)}
     >
       <div className="flex flex-col mr-1">
         {/* Main tab text - either patient name or title */}
-        <span className={cn(isEdited ? 'text-amber-500 font-medium' : '')}>
+        <span className={cn("font-medium", isEdited ? 'text-accent font-semibold' : '')}>
           {tabText}
         </span>
         
@@ -52,7 +52,7 @@ export function NoteTab({
       </div>
       
       <button 
-        className="ml-2 text-muted-foreground hover:text-foreground"
+        className="ml-2 text-muted-foreground hover:text-foreground transition-colors"
         onClick={(e) => {
           e.stopPropagation();
           onClose(noteId);
