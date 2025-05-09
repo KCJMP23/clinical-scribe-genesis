@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { NoteTab } from "./NoteTab";
 import { TabBar } from "./TabBar";
-import { SubTabBar } from "./SubTabBar";
+import { SubTabBar, SubTabType } from "./SubTabBar";
 import { NoteTabContent } from "./NoteTabContent";
 import { NoteList } from "./NoteList";
 import { NoteContent } from "./NoteContent";
@@ -17,7 +17,7 @@ interface TabularNoteViewerProps {
 
 export function TabularNoteViewer({ patientId }: TabularNoteViewerProps) {
   const [activeTab, setActiveTab] = useState<TabType>("all");
-  const [activeSubTab, setActiveSubTab] = useState<string>("notes");
+  const [activeSubTab, setActiveSubTab] = useState<SubTabType>("notes");
   const [notes, setNotes] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true); // Renamed from loading to isLoading
   const [selectedNote, setSelectedNote] = useState<any | null>(null);
@@ -82,7 +82,7 @@ export function TabularNoteViewer({ patientId }: TabularNoteViewerProps) {
     setSelectedNote(null); // Reset selected note when changing tabs
   };
 
-  const handleSubTabChange = (tab: string) => {
+  const handleSubTabChange = (tab: SubTabType) => {
     setActiveSubTab(tab);
   };
 
@@ -170,11 +170,6 @@ export function TabularNoteViewer({ patientId }: TabularNoteViewerProps) {
           onTabClose={handleTabClose}
         />
         
-        <SubTabBar 
-          activeSubTab={activeSubTab}
-          onSelectSubTab={handleSubTabChange} 
-        />
-        
         <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-6">
           <NoteList 
             notes={notes}
@@ -184,14 +179,16 @@ export function TabularNoteViewer({ patientId }: TabularNoteViewerProps) {
           />
           
           <div className="md:col-span-2">
-            <NoteContent 
-              note={selectedNote} 
+            <NoteTabContent
+              note={selectedNote}
               isEditing={editMode[selectedNote?.id] || false}
               editedContent={editedContent}
               isSaving={isSaving}
+              activeSubTab={activeSubTab}
               onContentChange={handleContentChange}
               onToggleEdit={handleToggleEdit}
               onSave={handleSave}
+              onTabChange={handleSubTabChange}
               onExtractEntities={handleExtractEntities}
             />
           </div>

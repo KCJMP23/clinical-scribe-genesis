@@ -16,10 +16,9 @@ interface NoteListProps {
   openTabs: string[];
   activeTab: string | null;
   onNoteSelect: (note: Note) => void;
-  selectedNote?: Note | null;
 }
 
-export function NoteList({ notes, openTabs, activeTab, onNoteSelect, selectedNote }: NoteListProps) {
+export function NoteList({ notes, openTabs, activeTab, onNoteSelect }: NoteListProps) {
   return (
     <div className="border-t p-4">
       <h4 className="font-medium mb-2">Available Notes ({notes.length})</h4>

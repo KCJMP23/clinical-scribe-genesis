@@ -53,4 +53,5 @@ export type RegionalDemographics = {
   ageDistribution: AgeDistribution;
   genderDistribution: GenderDistribution;
   ethnicityDistribution: EthnicityDistribution;
+  healthStatistics?: RegionalHealthStatistics;
 };
