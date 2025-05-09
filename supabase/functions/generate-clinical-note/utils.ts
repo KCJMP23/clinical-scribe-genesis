@@ -85,6 +85,21 @@ export function validateRequest(payload: any): void {
     if (!payload.noteType) {
       throw new ValidationError("Note type is required");
     }
+
+    // Add rate limiting for large batch requests
+    if (payload.patientIds.length > 50) {
+      throw new ValidationError("Batch size cannot exceed 50 patients per request");
+    }
+  }
+
+  // Validate template if provided
+  if (payload.template && (!payload.template.id || !payload.template.name)) {
+    throw new ValidationError("Template must include id and name properties");
+  }
+
+  // Validate saveToDatabase option - this is flexible to allow API-only usage
+  if (payload.saveToDatabase !== undefined && typeof payload.saveToDatabase !== 'boolean') {
+    throw new ValidationError("saveToDatabase must be a boolean value if provided");
   }
 }
 
@@ -115,5 +130,18 @@ export function createErrorResponse(error: Error | string, status: number = 500)
   return new Response(
     JSON.stringify({ error: message, type: errorType }),
     { status, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+  );
+}
+
+/**
+ * Format API response with success data
+ */
+export function createSuccessResponse(data: any) {
+  return new Response(
+    JSON.stringify({ 
+      success: true, 
+      ...data
+    }),
+    { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
   );
 }

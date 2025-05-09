@@ -73,6 +73,30 @@ Use precise cardiac measurements and terminology`;
 - Include clinical reasoning interspersed with findings
 - End with current assessment and recommendations
 - Use a natural storytelling approach that maintains clinical precision`;
+
+    case "Operative Report":
+      return `Structure as a formal operative report with:
+- Pre-operative and post-operative diagnoses
+- Procedure name (formatted exactly as it would appear in CPT coding)
+- Surgeon, assistants, and anesthesia type
+- Indications for procedure
+- Detailed description of surgical technique in chronological order
+- Findings during surgery
+- Specimens removed
+- Estimated blood loss, fluids, and complications
+- Patient's condition upon leaving the operating room
+Use precise anatomical terms and describe each step of the procedure`;
+        
+    case "Consultation Note":
+      return `Format as a specialist consultation note with:
+- Opening that acknowledges referring provider and consultation question
+- Focused history relevant to the consultation
+- Targeted physical examination findings
+- Review of pertinent studies and results
+- Assessment that demonstrates specialist expertise
+- Specific recommendations addressing the consultation question
+- Closing that offers availability for further questions
+Use language appropriate to the specialist field (e.g., cardiology, neurology)`;
     
     default:
       return `Structure the note appropriately for a ${noteType} with standard medical terminology and format. 
