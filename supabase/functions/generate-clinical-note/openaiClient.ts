@@ -23,7 +23,9 @@ export async function generateNoteWithOpenAI(
           { role: "user", content: userMessage }
         ],
         temperature: 0.7,
-        max_tokens: 2000
+        max_tokens: 2000,
+        frequency_penalty: 0.5, // Add some variability to avoid repetitive phrasing
+        presence_penalty: 0.3   // Encourage diverse content
       })
     });
 

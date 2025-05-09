@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
@@ -107,10 +106,11 @@ export function TemplateView({ patientId }: TemplateViewProps) {
       // Create context for template
       const context: Partial<TemplateContext> = {
         patient: {
-          id: patient.id,
+          id: patient.id, // Fix: Add required id field
           name: `${patient.first_name} ${patient.last_name}`,
           birthDate: patient.date_of_birth,
-          gender: patient.gender === 'M' ? 'Male' : patient.gender === 'F' ? 'Female' : patient.gender
+          gender: patient.gender === 'M' ? 'Male' : patient.gender === 'F' ? 'Female' : patient.gender,
+          mrn: patient.mrn
         },
         vitals: {
           bloodPressure: "120/80", // Default values

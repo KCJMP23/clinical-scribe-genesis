@@ -101,6 +101,16 @@ export function validateRequest(payload: any): void {
   if (payload.saveToDatabase !== undefined && typeof payload.saveToDatabase !== 'boolean') {
     throw new ValidationError("saveToDatabase must be a boolean value if provided");
   }
+  
+  // Validate clinical style options if provided
+  if (payload.clinicalStyle && !['standard', 'telegraphic', 'detailed', 'concise'].includes(payload.clinicalStyle)) {
+    throw new ValidationError("Clinical style must be one of: standard, telegraphic, detailed, concise");
+  }
+  
+  // Validate abbreviation level if provided
+  if (payload.abbreviationLevel && !['minimal', 'moderate', 'extensive'].includes(payload.abbreviationLevel)) {
+    throw new ValidationError("Abbreviation level must be one of: minimal, moderate, extensive");
+  }
 }
 
 /**
@@ -144,4 +154,74 @@ export function createSuccessResponse(data: any) {
     }),
     { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
   );
+}
+
+/**
+ * Generate sample vital signs with normal ranges and slight variations
+ */
+export function generateSampleVitalSigns() {
+  const systolic = Math.floor(Math.random() * 30 + 110); // 110-140
+  const diastolic = Math.floor(Math.random() * 20 + 70); // 70-90
+  const hr = Math.floor(Math.random() * 25 + 60); // 60-85
+  const rr = Math.floor(Math.random() * 6 + 12); // 12-18
+  const temp = (Math.random() * 1 + 97.6).toFixed(1); // 97.6-98.6
+  const o2 = Math.floor(Math.random() * 3 + 97); // 97-99
+  
+  return {
+    bp: `${systolic}/${diastolic}`,
+    hr: `${hr}`,
+    rr: `${rr}`,
+    temp: `${temp}°F`,
+    o2: `${o2}%`
+  };
+}
+
+/**
+ * Format medication in clinical style
+ */
+export function formatMedication(name: string, dosage: string, frequency: string): string {
+  // Convert to standard clinical formatting
+  const routeMap: Record<string, string> = {
+    'by mouth': 'PO',
+    'oral': 'PO',
+    'subcutaneous': 'SC',
+    'intravenous': 'IV',
+    'intramuscular': 'IM',
+    'sublingual': 'SL'
+  };
+  
+  const frequencyMap: Record<string, string> = {
+    'once daily': 'daily',
+    'twice daily': 'BID',
+    'three times daily': 'TID',
+    'four times daily': 'QID',
+    'every 4 hours': 'q4h',
+    'every 6 hours': 'q6h',
+    'every 8 hours': 'q8h',
+    'every 12 hours': 'q12h',
+    'as needed': 'PRN'
+  };
+  
+  // Extract route if present in dosage
+  let route = 'PO'; // Default to oral
+  let cleanDosage = dosage;
+  
+  for (const [routeName, routeAbbr] of Object.entries(routeMap)) {
+    if (dosage.toLowerCase().includes(routeName)) {
+      route = routeAbbr;
+      cleanDosage = dosage.replace(new RegExp(routeName, 'i'), '').trim();
+      break;
+    }
+  }
+  
+  // Process frequency
+  let formattedFreq = frequency;
+  for (const [freqName, freqAbbr] of Object.entries(frequencyMap)) {
+    if (frequency.toLowerCase().includes(freqName)) {
+      formattedFreq = freqAbbr;
+      break;
+    }
+  }
+  
+  return `${name} ${cleanDosage} ${route} ${formattedFreq}`;
 }

@@ -1,4 +1,3 @@
-
 // Common medical abbreviations with their expansions
 export const medicalAbbreviations: Record<string, string> = {
   "abd": "abdomen",
@@ -17,8 +16,11 @@ export const medicalAbbreviations: Record<string, string> = {
   "COPD": "chronic obstructive pulmonary disease",
   "CPR": "cardiopulmonary resuscitation",
   "CXR": "chest X-ray",
+  "d/c": "discontinue",
+  "d/t": "due to",
   "DOB": "date of birth",
   "DVT": "deep vein thrombosis",
+  "Dx": "diagnosis",
   "EKG": "electrocardiogram",
   "ER": "emergency room",
   "FH": "family history",
@@ -27,6 +29,7 @@ export const medicalAbbreviations: Record<string, string> = {
   "Hgb": "hemoglobin",
   "HR": "heart rate",
   "HTN": "hypertension",
+  "Hx": "history",
   "ICU": "intensive care unit",
   "IM": "intramuscular",
   "IV": "intravenous",
@@ -39,8 +42,10 @@ export const medicalAbbreviations: Record<string, string> = {
   "O2": "oxygen",
   "OTC": "over the counter",
   "PE": "pulmonary embolism",
+  "PMH": "past medical history",
   "PO": "by mouth",
   "PRN": "as needed",
+  "pt": "patient",
   "PT": "physical therapy",
   "q.d.": "every day",
   "qid": "four times a day",
@@ -48,15 +53,129 @@ export const medicalAbbreviations: Record<string, string> = {
   "ROS": "review of systems",
   "SOB": "shortness of breath",
   "SOAP": "subjective, objective, assessment, plan",
+  "s/p": "status post",
   "tid": "three times a day",
   "URI": "upper respiratory infection",
   "UTI": "urinary tract infection",
   "VS": "vital signs",
   "WBC": "white blood cell",
+  "w/": "with",
+  "w/o": "without",
   "WNL": "within normal limits",
 };
 
-// Common medical terms for auto-completion
+// Common clinical phrases for realistic documentation with telegraphic style
+export const clinicalPhrases = {
+  positiveFindings: [
+    "pt reports", 
+    "pt c/o", 
+    "pt endorses", 
+    "pt states", 
+    "confirms", 
+    "presents with", 
+    "complains of"
+  ],
+  negativeFindings: [
+    "denies", 
+    "no c/o", 
+    "negative for", 
+    "no report of", 
+    "w/o evidence of"
+  ],
+  assessmentPhrases: [
+    "impression:", 
+    "assessment:", 
+    "A/P:", 
+    "clinical impression:", 
+    "dx:"
+  ],
+  planPhrases: [
+    "will", 
+    "recommend", 
+    "cont", 
+    "increase", 
+    "decrease", 
+    "start", 
+    "d/c", 
+    "follow up"
+  ],
+  transitions: [
+    "additionally", 
+    "also", 
+    "moreover", 
+    "pt also", 
+    "besides", 
+    "furthermore"
+  ]
+};
+
+// Generate telegraphic clinical statements
+export function generateTelegraphicStatement(finding: string, isPositive: boolean): string {
+  const phrases = isPositive ? clinicalPhrases.positiveFindings : clinicalPhrases.negativeFindings;
+  const phrase = phrases[Math.floor(Math.random() * phrases.length)];
+  return `${phrase} ${finding}`;
+}
+
+// Format medication in clinical style
+export function formatMedication(name: string, dose: string, route: string, frequency: string, isPRN: boolean): string {
+  return `${name} ${dose} ${route} ${frequency}${isPRN ? ' PRN' : ''}`;
+}
+
+// Replace common terms with medical abbreviations
+export function applyMedicalShorthand(text: string): string {
+  let result = text;
+  
+  // Define common phrase replacements for clinical shorthand
+  const replacements: Record<string, string> = {
+    "complains of": "c/o",
+    "due to": "d/t",
+    "with": "w/",
+    "without": "w/o",
+    "history of": "h/o",
+    "diagnosis": "dx",
+    "patient": "pt",
+    "discontinue": "d/c",
+    "status post": "s/p",
+    "continue": "cont",
+    "within normal limits": "WNL",
+    "shortness of breath": "SOB",
+    "blood pressure": "BP",
+    "heart rate": "HR",
+    "by mouth": "PO",
+    "after meals": "pc",
+    "as needed": "PRN",
+    "twice a day": "BID",
+    "three times a day": "TID",
+    "four times a day": "QID",
+    "every day": "QD",
+    "every other day": "QOD",
+    "nothing by mouth": "NPO",
+    "past medical history": "PMH",
+    "review of systems": "ROS",
+    "vital signs": "VS",
+    "temperature": "T",
+    "respiratory rate": "RR",
+    "oxygen saturation": "O2 sat",
+    "negative": "(-)",
+    "positive": "(+)",
+  };
+  
+  // Apply replacements
+  Object.entries(replacements).forEach(([phrase, abbreviation]) => {
+    // Use regex to match whole words only
+    const regex = new RegExp(`\\b${phrase}\\b`, 'gi');
+    result = result.replace(regex, abbreviation);
+  });
+  
+  return result;
+}
+
+// Generate a realistic vital signs string
+export function generateVitalSigns(bp: string, hr: string, rr: string, temp: string, o2: string): string {
+  return `VS: BP ${bp}, HR ${hr}, RR ${rr}, T ${temp}, SpO2 ${o2}% RA`;
+}
+
+// Common medical terms list (shortened version - keep just the first part)
 export const commonMedicalTerms = [
   "abdominal",
   "abscess",
