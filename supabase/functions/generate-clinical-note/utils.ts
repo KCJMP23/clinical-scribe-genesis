@@ -31,6 +31,8 @@ export class OpenAIError extends Error {
  * Calculate age from date of birth
  */
 export function calculateAge(dateOfBirth: string): number {
+  if (!dateOfBirth) return 0;
+  
   const today = new Date();
   const birthDate = new Date(dateOfBirth);
   let age = today.getFullYear() - birthDate.getFullYear();
@@ -51,17 +53,38 @@ export function validateRequest(payload: any): void {
     throw new ValidationError("Request payload is missing");
   }
   
-  if (!payload.patientId) {
-    throw new ValidationError("Patient ID is required");
-  }
+  // Single patient request validation
+  if (payload.patientId) {
+    if (!payload.noteType) {
+      throw new ValidationError("Note type is required");
+    }
 
-  if (!payload.noteType) {
-    throw new ValidationError("Note type is required");
+    // Validate detailLevel if provided
+    if (payload.detailLevel && !['low', 'medium', 'high'].includes(payload.detailLevel)) {
+      throw new ValidationError("Detail level must be one of: low, medium, high");
+    }
   }
-
-  // Validate detailLevel if provided
-  if (payload.detailLevel && !['low', 'medium', 'high'].includes(payload.detailLevel)) {
-    throw new ValidationError("Detail level must be one of: low, medium, high");
+  
+  // FHIR bundle request validation
+  if (payload.fhirBundle) {
+    if (!payload.noteType) {
+      throw new ValidationError("Note type is required");
+    }
+    
+    if (!payload.fhirBundle.entry || !Array.isArray(payload.fhirBundle.entry)) {
+      throw new ValidationError("Invalid FHIR bundle format");
+    }
+  }
+  
+  // Batch request validation
+  if (payload.batch) {
+    if (!Array.isArray(payload.patientIds) || payload.patientIds.length === 0) {
+      throw new ValidationError("patientIds must be a non-empty array for batch requests");
+    }
+    
+    if (!payload.noteType) {
+      throw new ValidationError("Note type is required");
+    }
   }
 }
 

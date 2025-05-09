@@ -23,21 +23,14 @@ serve(async (req) => {
   }
 
   try {
-    // Get request payload and validate early
+    // Get request payload
     const payload = await req.json();
     
-    try {
-      validateRequest(payload);
-    } catch (error) {
-      if (error instanceof ValidationError) {
-        return createErrorResponse(error, 400);
-      }
-      throw error;
-    }
+    // Determine the request type
+    const isDirectFhirRequest = !!payload.fhirBundle;
+    const isBatchRequest = !!payload.patientIds && payload.batch;
+    const isSinglePatientRequest = !!payload.patientId && !isBatchRequest;
     
-    const { patientId, noteType, detailLevel = "medium", customInstructions, template } = payload;
-    console.log(`Processing note generation for patient ID: ${patientId}, note type: ${noteType}`);
-
     // Check OpenAI API key early
     const openAIKey = Deno.env.get('OPENAI_API_KEY');
     if (!openAIKey) {
@@ -48,8 +41,44 @@ serve(async (req) => {
     const supabaseUrl = Deno.env.get('SUPABASE_URL') || '';
     const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
+    
+    // Handle different request types
+    if (isBatchRequest) {
+      return await handleBatchRequest(payload, supabase, openAIKey);
+    } else if (isDirectFhirRequest) {
+      return await handleFhirBundleRequest(payload, openAIKey);
+    } else if (isSinglePatientRequest) {
+      return await handleSinglePatientRequest(payload, supabase, openAIKey);
+    } else {
+      return createErrorResponse(
+        new ValidationError("Invalid request format. Provide either patientId, patientIds (with batch=true), or fhirBundle"), 
+        400
+      );
+    }
+  } catch (error) {
+    console.error('Unhandled error:', error);
+    if (error instanceof ValidationError) {
+      return createErrorResponse(error, 400);
+    } else if (error instanceof DataFetchError) {
+      return createErrorResponse(error, 500);
+    } else if (error instanceof OpenAIError) {
+      return createErrorResponse(error, 502);
+    }
+    return createErrorResponse(`Unexpected error: ${error.message}`, 500);
+  }
+});
 
-    // Fetch patient data first - we need this before proceeding
+/**
+ * Handle a request for a single patient
+ */
+async function handleSinglePatientRequest(payload, supabase, openAIKey) {
+  try {
+    validateRequest(payload);
+    
+    const { patientId, noteType, detailLevel = "medium", customInstructions, template, saveToDatabase = true } = payload;
+    console.log(`Processing note generation for patient ID: ${patientId}, note type: ${noteType}`);
+
+    // Fetch patient data
     console.log(`Fetching patient data for ID: ${patientId}`);
     const { data: patient, error: patientError } = await supabase
       .from('patients')
@@ -160,44 +189,250 @@ serve(async (req) => {
     const formattedDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
     const title = `${noteType} - ${formattedDate}`;
 
-    // Save the note to the database
-    console.log("Saving note to database...");
-    const { data: noteData, error: noteError } = await supabase
-      .from('medical_notes')
-      .insert([
-        {
-          patient_id: patientId,
-          type: noteType,
-          title: title,
-          content: generatedContent
-        }
-      ])
-      .select();
+    let noteData = null;
+    // Save the note to the database if requested
+    if (saveToDatabase) {
+      console.log("Saving note to database...");
+      const { data: savedNote, error: noteError } = await supabase
+        .from('medical_notes')
+        .insert([
+          {
+            patient_id: patientId,
+            type: noteType,
+            title: title,
+            content: generatedContent
+          }
+        ])
+        .select();
 
-    if (noteError) {
-      console.error('Error saving note:', noteError);
-      throw new DataFetchError(`Error saving note: ${noteError.message}`);
+      if (noteError) {
+        console.error('Error saving note:', noteError);
+        throw new DataFetchError(`Error saving note: ${noteError.message}`);
+      }
+
+      console.log("Note saved successfully!");
+      noteData = savedNote[0];
+    } else {
+      // For API calls that don't want to save to DB, create a response object
+      noteData = {
+        type: noteType,
+        title: title,
+        content: generatedContent,
+        created_at: new Date().toISOString()
+      };
     }
-
-    console.log("Note saved successfully!");
 
     return new Response(
       JSON.stringify({ 
         success: true, 
-        note: noteData[0] 
+        note: noteData 
       }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
-
   } catch (error) {
-    console.error('Unhandled error:', error);
-    if (error instanceof ValidationError) {
-      return createErrorResponse(error, 400);
-    } else if (error instanceof DataFetchError) {
-      return createErrorResponse(error, 500);
-    } else if (error instanceof OpenAIError) {
-      return createErrorResponse(error, 502);
-    }
-    return createErrorResponse(`Unexpected error: ${error.message}`, 500);
+    console.error('Error in handleSinglePatientRequest:', error);
+    throw error; // Let the main handler deal with it
   }
-});
+}
+
+/**
+ * Handle a request with direct FHIR bundle data
+ */
+async function handleFhirBundleRequest(payload, openAIKey) {
+  try {
+    const { fhirBundle, noteType, detailLevel = "medium", customInstructions, template } = payload;
+    
+    if (!fhirBundle || !fhirBundle.entry || !Array.isArray(fhirBundle.entry)) {
+      return createErrorResponse(new ValidationError("Invalid FHIR bundle format"), 400);
+    }
+
+    if (!noteType) {
+      return createErrorResponse(new ValidationError("Note type is required"), 400);
+    }
+
+    // Extract patient resource
+    const patientResource = fhirBundle.entry.find(entry => 
+      entry.resource && entry.resource.resourceType === 'Patient'
+    )?.resource;
+
+    if (!patientResource) {
+      return createErrorResponse(new ValidationError("Patient resource not found in FHIR bundle"), 400);
+    }
+
+    // Extract patient info
+    const patientName = patientResource.name && patientResource.name[0];
+    const fullName = patientName ? 
+      `${patientName.given ? patientName.given.join(' ') : ''} ${patientName.family || ''}` : 
+      'Unknown Patient';
+    
+    const dateOfBirth = patientResource.birthDate || '';
+    const age = dateOfBirth ? calculateAge(dateOfBirth) : 0;
+    const gender = patientResource.gender === "male" ? "Male" : 
+                  patientResource.gender === "female" ? "Female" : 
+                  patientResource.gender || "Unknown";
+    const mrn = patientResource.identifier?.find(id => id.system?.includes('mrn'))?.value || 'Unknown';
+
+    // Extract conditions, medications and observations
+    const conditions = fhirBundle.entry
+      .filter(entry => entry.resource?.resourceType === 'Condition')
+      .map(entry => entry.resource?.code?.text || entry.resource?.code?.coding?.[0]?.display || 'Unnamed condition');
+
+    const medications = fhirBundle.entry
+      .filter(entry => entry.resource?.resourceType === 'MedicationStatement' || entry.resource?.resourceType === 'MedicationRequest')
+      .map(entry => {
+        const med = entry.resource?.medicationCodeableConcept?.text || 
+                   entry.resource?.medicationCodeableConcept?.coding?.[0]?.display || 
+                   'Unnamed medication';
+        const dosage = entry.resource?.dosage?.[0]?.text || 
+                     entry.resource?.dosageInstruction?.[0]?.text || '';
+        
+        return dosage ? `${med} ${dosage}` : med;
+      });
+
+    const labs = fhirBundle.entry
+      .filter(entry => entry.resource?.resourceType === 'Observation')
+      .map(entry => {
+        const name = entry.resource?.code?.text || 
+                   entry.resource?.code?.coding?.[0]?.display || 
+                   'Unnamed test';
+        const value = entry.resource?.valueQuantity ? 
+                    `${entry.resource.valueQuantity.value} ${entry.resource.valueQuantity.unit || ''}` : 
+                    entry.resource?.valueString || 
+                    entry.resource?.valueCodeableConcept?.text || 
+                    'No value';
+        
+        return `${name}: ${value}`;
+      });
+
+    // Format conditions, medications and labs for the prompt
+    const conditionsList = conditions.length > 0 ? conditions.join(", ") : "None documented";
+    const medicationsList = medications.length > 0 ? medications.join(", ") : "None documented";
+    const labsList = labs.length > 0 ? labs.join(", ") : "None documented";
+
+    // Generate prompts
+    const systemPrompt = generateSystemPrompt(noteType, detailLevel, customInstructions, template);
+    const userMessage = generateUserMessage(
+      noteType, 
+      fullName, 
+      mrn, 
+      age, 
+      gender, 
+      dateOfBirth, 
+      conditionsList, 
+      medicationsList, 
+      labsList, 
+      template
+    );
+
+    // Call OpenAI API to generate the note
+    let generatedContent;
+    try {
+      generatedContent = await generateNoteWithOpenAI(systemPrompt, userMessage, openAIKey);
+    } catch (error) {
+      if (error instanceof OpenAIError) {
+        return createErrorResponse(error, 502);
+      }
+      throw error;
+    }
+
+    // Create a title for the note
+    const today = new Date();
+    const formattedDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    const title = `${noteType} - ${formattedDate}`;
+
+    // Create the response object
+    const noteData = {
+      type: noteType,
+      title: title,
+      content: generatedContent,
+      created_at: new Date().toISOString()
+    };
+
+    return new Response(
+      JSON.stringify({ 
+        success: true, 
+        note: noteData 
+      }),
+      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
+  } catch (error) {
+    console.error('Error in handleFhirBundleRequest:', error);
+    throw error; // Let the main handler deal with it
+  }
+}
+
+/**
+ * Handle a batch request for multiple patients
+ */
+async function handleBatchRequest(payload, supabase, openAIKey) {
+  try {
+    const { patientIds, noteType, detailLevel = "medium", template, saveToDatabase = true } = payload;
+    
+    if (!Array.isArray(patientIds) || patientIds.length === 0) {
+      return createErrorResponse(new ValidationError("patientIds must be a non-empty array"), 400);
+    }
+
+    if (!noteType) {
+      return createErrorResponse(new ValidationError("Note type is required"), 400);
+    }
+
+    console.log(`Processing batch note generation for ${patientIds.length} patients`);
+
+    const results = [];
+    let successfulNotes = 0;
+
+    for (const patientId of patientIds) {
+      try {
+        // Create a single patient request
+        const singleRequest = {
+          patientId,
+          noteType,
+          detailLevel,
+          template,
+          saveToDatabase
+        };
+
+        // Handle each patient individually
+        const response = await handleSinglePatientRequest(singleRequest, supabase, openAIKey);
+        const responseData = await response.json();
+        
+        if (response.status === 200) {
+          results.push({
+            patientId,
+            success: true,
+            noteId: responseData.note?.id,
+            error: null
+          });
+          successfulNotes++;
+        } else {
+          results.push({
+            patientId,
+            success: false,
+            noteId: null,
+            error: responseData.error
+          });
+        }
+      } catch (error) {
+        results.push({
+          patientId,
+          success: false,
+          noteId: null,
+          error: error.message
+        });
+      }
+    }
+
+    return new Response(
+      JSON.stringify({
+        success: true,
+        results,
+        totalProcessed: patientIds.length,
+        successfulNotes
+      }),
+      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
+  } catch (error) {
+    console.error('Error in handleBatchRequest:', error);
+    throw error; // Let the main handler deal with it
+  }
+}
