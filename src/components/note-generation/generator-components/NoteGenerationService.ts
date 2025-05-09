@@ -11,6 +11,9 @@ interface GenerateNoteParams {
   customInstructions?: string;
 }
 
+/**
+ * Send a request to generate a clinical note
+ */
 export async function generateNoteRequest({
   patientId,
   noteType,
@@ -18,8 +21,6 @@ export async function generateNoteRequest({
   template = null,
   customInstructions = ""
 }: GenerateNoteParams): Promise<any> {
-  // Default detail level
-  
   // Prepare the request payload
   const requestPayload: any = {
     patientId,

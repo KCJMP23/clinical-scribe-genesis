@@ -4,17 +4,18 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.23.0";
 
 import { 
-  calculateAge, 
   corsHeaders, 
   handleCorsOptions, 
   createErrorResponse,
-  validateRequest, 
   ValidationError,
   DataFetchError,
   OpenAIError
 } from "./utils.ts";
 import { generateSystemPrompt, generateUserMessage } from "./promptGenerator.ts";
 import { generateNoteWithOpenAI } from "./openaiClient.ts";
+import { validateNoteGenerationRequest } from "./services/requestValidationService.ts";
+import { fetchPatientDetails, fetchPatientRelatedData, saveNoteToDatabase } from "./services/patientDataService.ts";
+import { preparePatientContext, createNoteTitle } from "./services/notePreparationService.ts";
 
 serve(async (req) => {
   // Handle CORS preflight requests
@@ -26,8 +27,9 @@ serve(async (req) => {
     // Get request payload and validate early
     const payload = await req.json();
     
+    let validatedRequest;
     try {
-      validateRequest(payload);
+      validatedRequest = validateNoteGenerationRequest(payload);
     } catch (error) {
       if (error instanceof ValidationError) {
         return createErrorResponse(error, 400);
@@ -35,7 +37,7 @@ serve(async (req) => {
       throw error;
     }
     
-    const { patientId, noteType, detailLevel = "medium", customInstructions, template } = payload;
+    const { patientId, noteType, detailLevel, customInstructions, template } = validatedRequest;
     console.log(`Processing note generation for patient ID: ${patientId}, note type: ${noteType}`);
 
     // Check OpenAI API key early
@@ -50,99 +52,43 @@ serve(async (req) => {
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
     // Fetch patient data first - we need this before proceeding
-    console.log(`Fetching patient data for ID: ${patientId}`);
-    const { data: patient, error: patientError } = await supabase
-      .from('patients')
-      .select('*')
-      .eq('id', patientId)
-      .single();
-
-    if (patientError) {
-      console.error('Error fetching patient:', patientError);
-      throw new DataFetchError(`Error fetching patient: ${patientError.message}`);
-    }
+    const patient = await fetchPatientDetails(supabase, patientId);
 
     if (!patient) {
       return createErrorResponse(new ValidationError("Patient not found"), 404);
     }
 
-    // Parallel fetch patient conditions, medications, and lab results
-    console.log(`Starting parallel data fetching for patient ID: ${patientId}`);
-    const [conditionsResult, medicationsResult, labsResult] = await Promise.all([
-      supabase.from('conditions').select('*').eq('patient_id', patientId),
-      supabase.from('medications').select('*').eq('patient_id', patientId),
-      supabase.from('labs').select('*').eq('patient_id', patientId)
-    ]);
+    // Fetch and process patient conditions, medications, and lab results
+    const { conditions, medications, labs } = await fetchPatientRelatedData(supabase, patientId);
 
-    // Process conditions
-    let conditions = [];
-    if (conditionsResult.error) {
-      console.error('Error fetching conditions:', conditionsResult.error);
-      // Non-blocking error, continue with empty conditions
-    } else {
-      conditions = conditionsResult.data || [];
-    }
-    
-    // Process medications
-    let medications = [];
-    if (medicationsResult.error) {
-      console.error('Error fetching medications:', medicationsResult.error);
-      // Non-blocking error, continue with empty medications
-    } else {
-      medications = medicationsResult.data || [];
-    }
-    
-    // Process labs
-    let labs = [];
-    if (labsResult.error) {
-      console.error('Error fetching lab results:', labsResult.error);
-      // Non-blocking error, continue with empty labs
-    } else {
-      labs = labsResult.data || [];
-    }
+    // Prepare patient context for note generation
+    const patientContext = preparePatientContext(
+      patient, 
+      conditions, 
+      medications, 
+      labs, 
+      noteType, 
+      template
+    );
 
-    // Format patient info for the prompt
-    const fullName = `${patient.first_name} ${patient.last_name}`;
-    const dateOfBirth = patient.date_of_birth;
-    const age = calculateAge(dateOfBirth);
-    const gender = patient.gender === "M" ? "Male" : patient.gender === "F" ? "Female" : patient.gender;
-
-    // Format conditions, medications and labs for the prompt
-    const conditionsList = conditions.length > 0 ? conditions.map(c => c.name).join(", ") : "None documented";
-    const medicationsList = medications.length > 0 ? medications.map(m => `${m.name} ${m.dosage} ${m.frequency}`).join(", ") : "None documented";
-    const labsList = labs.length > 0 ? labs.map(l => `${l.test_name}: ${l.result}`).join(", ") : "None documented";
+    // Log for debugging
+    console.log("Patient context:", JSON.stringify(patientContext));
+    console.log("Calling OpenAI API to generate note...");
 
     // Generate prompts
     const systemPrompt = generateSystemPrompt(noteType, detailLevel, customInstructions, template);
     const userMessage = generateUserMessage(
       noteType, 
-      fullName, 
+      patientContext.fullName, 
       patient.mrn, 
-      age, 
-      gender, 
-      dateOfBirth, 
-      conditionsList, 
-      medicationsList, 
-      labsList, 
+      patientContext.age, 
+      patientContext.gender, 
+      patient.date_of_birth, 
+      patientContext.conditionsList, 
+      patientContext.medicationsList, 
+      patientContext.labsList, 
       template
     );
-
-    const patientContext = {
-      patient_name: fullName,
-      mrn: patient.mrn,
-      gender,
-      age,
-      date_of_birth: dateOfBirth,
-      conditions: conditionsList,
-      medications: medicationsList,
-      lab_results: labsList,
-      note_type: noteType,
-      template_type: template ? template.name : null
-    };
-
-    // Log for debugging
-    console.log("Patient context:", JSON.stringify(patientContext));
-    console.log("Calling OpenAI API to generate note...");
 
     // Call OpenAI API to generate the note
     let generatedContent;
@@ -155,36 +101,14 @@ serve(async (req) => {
       throw error;
     }
 
-    // Create a title for the note
-    const today = new Date();
-    const formattedDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-    const title = `${noteType} - ${formattedDate}`;
-
-    // Save the note to the database
-    console.log("Saving note to database...");
-    const { data: noteData, error: noteError } = await supabase
-      .from('medical_notes')
-      .insert([
-        {
-          patient_id: patientId,
-          type: noteType,
-          title: title,
-          content: generatedContent
-        }
-      ])
-      .select();
-
-    if (noteError) {
-      console.error('Error saving note:', noteError);
-      throw new DataFetchError(`Error saving note: ${noteError.message}`);
-    }
-
-    console.log("Note saved successfully!");
+    // Create a title and save the note
+    const title = createNoteTitle(noteType);
+    const savedNote = await saveNoteToDatabase(supabase, patientId, noteType, title, generatedContent);
 
     return new Response(
       JSON.stringify({ 
         success: true, 
-        note: noteData[0] 
+        note: savedNote 
       }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
