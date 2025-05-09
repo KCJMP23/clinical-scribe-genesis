@@ -153,7 +153,7 @@ const Patients = () => {
       setSavedFilters(data.map(filter => ({
         id: filter.id,
         name: filter.name,
-        patientFilter: filter.filter_config?.patientFilter || undefined,
+        patientFilter: filter.filter_data?.patientFilter || undefined,
       })));
     } catch (error) {
       console.error("Error fetching saved filters:", error);
@@ -192,7 +192,7 @@ const Patients = () => {
           name: filter.name,
           user_id: user.id,
           filter_type: "patient",
-          filter_config: filter
+          filter_data: filter
         })
         .select()
         .single();

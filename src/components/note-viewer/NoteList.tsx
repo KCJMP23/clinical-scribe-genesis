@@ -15,7 +15,7 @@ interface NoteListProps {
   notes: Note[];
   openTabs: string[];
   activeTab: string | null;
-  onNoteSelect: (noteId: string) => void;
+  onNoteSelect: (note: Note) => void;
 }
 
 export function NoteList({ notes, openTabs, activeTab, onNoteSelect }: NoteListProps) {
@@ -33,7 +33,7 @@ export function NoteList({ notes, openTabs, activeTab, onNoteSelect }: NoteListP
               note={note}
               isOpen={isOpen}
               isActive={isActive}
-              onClick={() => onNoteSelect(note.id)}
+              onClick={() => onNoteSelect(note)}
             />
           );
         })}

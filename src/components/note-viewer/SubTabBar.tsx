@@ -19,10 +19,7 @@ import {
 import { cn } from "@/lib/utils";
 
 // Expanded subtab types to match Epic-style chart review
-export type SubTabType = 'notes' | 'encounters' | 'summary' | 'images' | 'labs' | 
-                    'episodes' | 'media' | 'medications' | 'conditions' | 
-                    'procedures' | 'snapshot' | 'allergies' | 'consultations' | 
-                    'vitals' | 'genetics' | 'imaging';
+export type SubTabType = string;
 
 interface SubTabBarProps {
   activeSubTab: SubTabType;
@@ -30,7 +27,7 @@ interface SubTabBarProps {
 }
 
 interface TabOption {
-  id: SubTabType;
+  id: string;
   label: string;
   icon: React.ReactNode;
 }
@@ -53,6 +50,7 @@ export function SubTabBar({ activeSubTab, onSelectSubTab }: SubTabBarProps) {
     { id: 'media', label: 'Media', icon: <Film className="h-4 w-4" /> },
     { id: 'genetics', label: 'Genetics', icon: <Dna className="h-4 w-4" /> },
     { id: 'snapshot', label: 'Snapshot', icon: <User className="h-4 w-4" /> },
+    { id: 'latest', label: 'Latest', icon: <FileText className="h-4 w-4" /> },
     { id: 'imaging', label: 'Imaging', icon: <Image className="h-4 w-4" /> },
   ];
 

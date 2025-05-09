@@ -203,26 +203,42 @@ export function ReportTemplateBuilder({ initialTemplate, onSave, onPreview }: Re
       setSaving(true);
       
       const templateData = {
-        ...template,
+        name: template.name,
+        description: template.description,
+        fields: template.fields,
         user_id: user.id,
         updated_at: new Date().toISOString()
       };
       
       if (template.id) {
-        // Update existing template
+        // Update existing template - use filter_data as storage for the template fields
         const { error } = await supabase
-          .from('report_templates')
-          .update(templateData)
+          .from('saved_filters')
+          .update({
+            name: templateData.name,
+            filter_data: {
+              fields: templateData.fields,
+              description: templateData.description
+            },
+            updated_at: new Date().toISOString()
+          })
           .eq('id', template.id);
           
         if (error) throw error;
       } else {
-        // Create new template
+        // Create new template - store as a saved_filter with type="report_template"
         const { data, error } = await supabase
-          .from('report_templates')
+          .from('saved_filters')
           .insert({
-            ...templateData,
-            created_at: new Date().toISOString()
+            name: templateData.name,
+            filter_type: "report_template",
+            user_id: user.id,
+            filter_data: {
+              fields: templateData.fields,
+              description: templateData.description
+            },
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString()
           })
           .select()
           .single();
@@ -233,8 +249,6 @@ export function ReportTemplateBuilder({ initialTemplate, onSave, onPreview }: Re
           setTemplate({
             ...template,
             id: data.id,
-            created_at: data.created_at,
-            updated_at: data.updated_at
           });
         }
       }

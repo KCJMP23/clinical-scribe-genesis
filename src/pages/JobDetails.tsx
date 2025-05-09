@@ -1,18 +1,27 @@
-import { useState, useEffect } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useParams, Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Layout } from "@/components/layout/Layout";
-import { useToast } from "@/hooks/use-toast";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Progress } from "@/components/ui/progress";
+import { ShareJobDialog } from "@/components/collaboration/ShareJobDialog";
+import { useAuth } from "@/contexts/AuthContext";
+import { PatientList } from "@/components/patients/PatientList";
+import { JobConfiguration } from "@/components/jobs/JobConfiguration";
+import { JobLogs } from "@/components/jobs/JobLogs";
+import { ArrowLeft, Share2, AlertTriangle, CheckCircle, Clock, Loader2 } from "lucide-react";
 
 const JobDetails = () => {
   const { jobId } = useParams<{ jobId: string }>();
-  const navigate = useNavigate();
-  const { toast } = useToast();
-  
-  // Update status types to be consistent with GenerationJob type
   const [job, setJob] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [patientData, setPatientData] = useState<any[]>([]);
+  const [activeTab, setActiveTab] = useState("overview");
+  const [shareDialogOpen, setShareDialogOpen] = useState(false);
+  const { user } = useAuth();
 
   useEffect(() => {
     if (jobId) {
@@ -29,99 +38,53 @@ const JobDetails = () => {
         .eq("id", jobId)
         .single();
 
-      if (error) {
-        throw error;
-      }
-
+      if (error) throw error;
       setJob(data);
-
-      // Convert "running" status to "in_progress" if needed
-      if (data.status === "running") {
-        data.status = "in_progress";
-      }
-
-      // Fetch generated patients if job is completed
-      if (data.status === "completed" && data.configuration?.patient_ids) {
-        await fetchPatientData(data.configuration.patient_ids);
-      }
-    } catch (error: any) {
+    } catch (error) {
       console.error("Error fetching job details:", error);
-      toast({
-        variant: "destructive",
-        title: "Error fetching job details",
-        description: error.message,
-      });
     } finally {
       setLoading(false);
     }
   };
 
-  const fetchPatientData = async (patientIds: string[]) => {
-    try {
-      const { data, error } = await supabase
-        .from("patients")
-        .select("*")
-        .in("id", patientIds);
-
-      if (error) {
-        throw error;
-      }
-
-      setPatientData(data || []);
-    } catch (error: any) {
-      console.error("Error fetching patient data:", error);
-      toast({
-        variant: "destructive",
-        title: "Error fetching patient data",
-        description: error.message,
-      });
-    }
-  };
-
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString() + " " + date.toLocaleTimeString();
-  };
-
-  const getStatusBadgeClass = () => {
-    if (!job) return "";
-    
-    switch (job.status) {
+  const getStatusBadge = (status: string) => {
+    switch (status) {
       case "completed":
-        return "bg-green-100 text-green-800";
-      case "in_progress":
-        return "bg-blue-100 text-blue-800";
-      case "queued":
-        return "bg-yellow-100 text-yellow-800";
+        return <Badge variant="success" className="flex items-center gap-1"><CheckCircle className="h-3 w-3" /> Completed</Badge>;
       case "failed":
-        return "bg-red-100 text-red-800";
+        return <Badge variant="destructive" className="flex items-center gap-1"><AlertTriangle className="h-3 w-3" /> Failed</Badge>;
+      case "processing":
+        return <Badge variant="default" className="flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin" /> Processing</Badge>;
+      case "queued":
+        return <Badge variant="secondary" className="flex items-center gap-1"><Clock className="h-3 w-3" /> Queued</Badge>;
       default:
-        return "bg-gray-100 text-gray-800";
+        return <Badge>{status}</Badge>;
     }
-  };
-
-  const getStatusText = () => {
-    if (!job) return "";
-    
-    switch (job.status) {
-      case "in_progress":
-        return "In Progress";
-      default:
-        return job.status.charAt(0).toUpperCase() + job.status.slice(1);
-    }
-  };
-
-  const handleViewPatient = (patientId: string) => {
-    navigate(`/patients/${patientId}`);
   };
 
   if (loading) {
     return (
       <Layout>
-        <div className="container py-8">
-          <div className="flex justify-center items-center h-64">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+        <div className="page-container">
+          <div className="flex items-center mb-6">
+            <Button variant="ghost" size="sm" asChild className="mr-4">
+              <Link to="/history"><ArrowLeft className="mr-1 h-4 w-4" /> Back to History</Link>
+            </Button>
+            <Skeleton className="h-8 w-64" />
           </div>
+          <Card>
+            <CardHeader>
+              <Skeleton className="h-8 w-3/4 mb-2" />
+              <Skeleton className="h-4 w-1/2" />
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-3/4" />
+              </div>
+            </CardContent>
+          </Card>
         </div>
       </Layout>
     );
@@ -130,167 +93,170 @@ const JobDetails = () => {
   if (!job) {
     return (
       <Layout>
-        <div className="container py-8">
-          <div className="text-center">
-            <h2 className="text-2xl font-bold">Job not found</h2>
-            <p className="mt-2 text-muted-foreground">
-              The job you're looking for doesn't exist or you don't have permission to view it.
-            </p>
-            <button
-              className="mt-4 px-4 py-2 bg-primary text-white rounded hover:bg-primary/90"
-              onClick={() => navigate("/history")}
-            >
-              Back to History
-            </button>
+        <div className="page-container">
+          <div className="flex items-center mb-6">
+            <Button variant="ghost" size="sm" asChild className="mr-4">
+              <Link to="/history"><ArrowLeft className="mr-1 h-4 w-4" /> Back to History</Link>
+            </Button>
           </div>
+          <Card>
+            <CardHeader>
+              <CardTitle>Job Not Found</CardTitle>
+              <CardDescription>
+                The requested job could not be found or you don't have permission to view it.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button asChild>
+                <Link to="/history">Return to History</Link>
+              </Button>
+            </CardContent>
+          </Card>
         </div>
       </Layout>
     );
   }
 
+  // When accessing the configuration.patient_ids, use type assertion or conditional checks
+  const patientIds = job.configuration && 
+    typeof job.configuration === 'object' ? 
+    (job.configuration as any).patient_ids || [] : 
+    [];
+
+  const patientCount = job.configuration && 
+    typeof job.configuration === 'object' ? 
+    ((job.configuration as any).patient_ids || []).length : 
+    0;
+
   return (
     <Layout>
-      <div className="container py-8">
-        <div className="flex justify-between items-start mb-6">
-          <div>
-            <h1 className="text-3xl font-bold">{job.title}</h1>
-            <p className="text-muted-foreground mt-1">{job.description || "No description provided"}</p>
-          </div>
-          <span className={`px-3 py-1 rounded-full text-sm font-medium ${getStatusBadgeClass()}`}>
-            {getStatusText()}
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          <div className="bg-white p-6 rounded-lg shadow">
-            <h2 className="text-xl font-semibold mb-4">Job Details</h2>
-            <div className="space-y-3">
-              <div>
-                <span className="text-sm text-muted-foreground">Created:</span>
-                <p>{formatDate(job.created_at)}</p>
-              </div>
-              {job.completed_at && (
-                <div>
-                  <span className="text-sm text-muted-foreground">Completed:</span>
-                  <p>{formatDate(job.completed_at)}</p>
-                </div>
-              )}
-              <div>
-                <span className="text-sm text-muted-foreground">Status:</span>
-                <p>{getStatusText()}</p>
-              </div>
-              {job.status === "in_progress" && (
-                <div>
-                  <span className="text-sm text-muted-foreground">Progress:</span>
-                  <div className="w-full bg-gray-200 rounded-full h-2.5 mt-1">
-                    <div
-                      className="bg-primary h-2.5 rounded-full"
-                      style={{ width: `${job.progress || 0}%` }}
-                    ></div>
-                  </div>
-                  <p className="text-sm mt-1">{job.progress || 0}% complete</p>
-                </div>
-              )}
-              {job.status === "failed" && job.error_message && (
-                <div>
-                  <span className="text-sm text-red-500">Error:</span>
-                  <p className="text-red-500">{job.error_message}</p>
-                </div>
-              )}
+      <div className="page-container">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+          <div className="flex items-center">
+            <Button variant="ghost" size="sm" asChild className="mr-4">
+              <Link to="/history"><ArrowLeft className="mr-1 h-4 w-4" /> Back to History</Link>
+            </Button>
+            <div>
+              <h1 className="page-title">{job.title}</h1>
+              <p className="text-muted-foreground">Job ID: {job.id}</p>
             </div>
           </div>
-
-          <div className="bg-white p-6 rounded-lg shadow md:col-span-2">
-            <h2 className="text-xl font-semibold mb-4">Configuration</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <span className="text-sm text-muted-foreground">Patient Count:</span>
-                <p>{job.configuration?.patient_count || "N/A"}</p>
-              </div>
-              <div>
-                <span className="text-sm text-muted-foreground">Data Richness:</span>
-                <p>{job.configuration?.data_richness || "N/A"}</p>
-              </div>
-              <div>
-                <span className="text-sm text-muted-foreground">Age Range:</span>
-                <p>
-                  {job.configuration?.age_range
-                    ? `${job.configuration.age_range[0]} - ${job.configuration.age_range[1]} years`
-                    : "N/A"}
-                </p>
-              </div>
-              <div>
-                <span className="text-sm text-muted-foreground">Gender Distribution:</span>
-                <p>
-                  {job.configuration?.gender_distribution
-                    ? Object.entries(job.configuration.gender_distribution)
-                        .map(([key, value]) => `${key}: ${value}%`)
-                        .join(", ")
-                    : "N/A"}
-                </p>
-              </div>
-            </div>
+          <div className="flex items-center gap-2">
+            {getStatusBadge(job.status)}
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={() => setShareDialogOpen(true)}
+              className="flex items-center gap-1.5"
+            >
+              <Share2 className="h-4 w-4" />
+              Share
+            </Button>
           </div>
         </div>
 
-        {job.status === "completed" && patientData.length > 0 && (
-          <div className="bg-white p-6 rounded-lg shadow">
-            <h2 className="text-xl font-semibold mb-4">Generated Patients</h2>
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-gray-200">
-                <thead className="bg-gray-50">
-                  <tr>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Name
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      MRN
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Gender
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Date of Birth
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="bg-white divide-y divide-gray-200">
-                  {patientData.map((patient) => (
-                    <tr key={patient.id} className="hover:bg-gray-50">
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        {patient.first_name} {patient.last_name}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">{patient.mrn}</td>
-                      <td className="px-6 py-4 whitespace-nowrap">{patient.gender}</td>
-                      <td className="px-6 py-4 whitespace-nowrap">{patient.date_of_birth}</td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <button
-                          className="text-primary hover:text-primary/80"
-                          onClick={() => handleViewPatient(patient.id)}
-                        >
-                          View Details
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+        {job.status === "processing" && (
+          <Card className="mb-6">
+            <CardContent className="pt-6">
+              <div className="space-y-2">
+                <div className="flex justify-between text-sm">
+                  <span>Processing: {job.progress}%</span>
+                  <span>{job.progress === 100 ? "Finalizing..." : "Generating patients..."}</span>
+                </div>
+                <Progress value={job.progress} className="h-2" />
+              </div>
+            </CardContent>
+          </Card>
         )}
 
-        <div className="mt-8">
-          <button
-            className="px-4 py-2 bg-gray-200 text-gray-800 rounded hover:bg-gray-300"
-            onClick={() => navigate("/history")}
-          >
-            Back to History
-          </button>
-        </div>
+        <Tabs value={activeTab} onValueChange={setActiveTab}>
+          <TabsList className="mb-6 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm">
+            <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="patients">Patients ({patientCount})</TabsTrigger>
+            <TabsTrigger value="configuration">Configuration</TabsTrigger>
+            <TabsTrigger value="logs">Logs</TabsTrigger>
+          </TabsList>
+          
+          <TabsContent value="overview">
+            <Card>
+              <CardHeader>
+                <CardTitle>Job Overview</CardTitle>
+                <CardDescription>
+                  Summary of the generation job and its results
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="grid gap-6 md:grid-cols-2">
+                  <div>
+                    <h3 className="text-lg font-medium mb-2">Details</h3>
+                    <dl className="space-y-2">
+                      <div className="flex justify-between">
+                        <dt className="text-muted-foreground">Title:</dt>
+                        <dd className="font-medium">{job.title}</dd>
+                      </div>
+                      <div className="flex justify-between">
+                        <dt className="text-muted-foreground">Status:</dt>
+                        <dd>{getStatusBadge(job.status)}</dd>
+                      </div>
+                      <div className="flex justify-between">
+                        <dt className="text-muted-foreground">Created:</dt>
+                        <dd>{new Date(job.created_at).toLocaleString()}</dd>
+                      </div>
+                      {job.completed_at && (
+                        <div className="flex justify-between">
+                          <dt className="text-muted-foreground">Completed:</dt>
+                          <dd>{new Date(job.completed_at).toLocaleString()}</dd>
+                        </div>
+                      )}
+                      <div className="flex justify-between">
+                        <dt className="text-muted-foreground">Patients Generated:</dt>
+                        <dd>{job.patient_count || patientCount || 0}</dd>
+                      </div>
+                    </dl>
+                  </div>
+                  
+                  <div>
+                    <h3 className="text-lg font-medium mb-2">Description</h3>
+                    <p className="text-muted-foreground">
+                      {job.description || "No description provided."}
+                    </p>
+                    
+                    {job.error_message && (
+                      <div className="mt-4 p-3 bg-destructive/10 border border-destructive/20 rounded-md">
+                        <h4 className="text-destructive font-medium flex items-center gap-1 mb-1">
+                          <AlertTriangle className="h-4 w-4" />
+                          Error
+                        </h4>
+                        <p className="text-sm">{job.error_message}</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+          
+          <TabsContent value="patients">
+            <PatientList patientIds={patientIds} />
+          </TabsContent>
+          
+          <TabsContent value="configuration">
+            <JobConfiguration configuration={job.configuration} />
+          </TabsContent>
+          
+          <TabsContent value="logs">
+            <JobLogs jobId={job.id} />
+          </TabsContent>
+        </Tabs>
       </div>
+      
+      {/* Share dialog */}
+      <ShareJobDialog
+        jobId={job.id}
+        isOpen={shareDialogOpen}
+        onClose={() => setShareDialogOpen(false)}
+        currentUser={user}
+      />
     </Layout>
   );
 };
