@@ -10,6 +10,11 @@ export type SeedResults = {
   enhancedData: any[];
 } | null;
 
+export type ProgressData = {
+  progress: number;
+  stage: string;
+}
+
 interface PatientGenerationOptions {
   patientCount: number;
   recordRichness: number;
@@ -21,7 +26,30 @@ interface PatientGenerationOptions {
 export function usePatientDataGeneration() {
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState<SeedResults>(null);
+  const [progressData, setProgressData] = useState<ProgressData | null>(null);
   const { toast } = useToast();
+
+  // Setup subscription to track progress
+  const subscribeToProgress = (jobId: string) => {
+    const channel = supabase
+      .channel(`job-${jobId}`)
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'generation_jobs', filter: `id=eq.${jobId}` },
+        (payload) => {
+          const updatedJob = payload.new;
+          setProgressData({
+            progress: updatedJob.progress,
+            stage: updatedJob.status === 'processing' ? 'Processing' : updatedJob.status
+          });
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  };
 
   const generatePatientData = async ({
     patientCount,
@@ -42,30 +70,57 @@ export function usePatientDataGeneration() {
     try {
       setLoading(true);
       setResults(null);
+      setProgressData({
+        progress: 0,
+        stage: "Initializing..."
+      });
 
       // First, generate the patients using the seed-database function
-      const { data: seedData, error: seedError } = await supabase.functions.invoke("seed-database", {
+      setProgressData({
+        progress: 5,
+        stage: "Setting up generation job..."
+      });
+
+      const { data: jobData, error: jobError } = await supabase.functions.invoke("seed-database", {
         body: { 
           patientCount, 
           notesPerPatient: 1, // Start with just 1 note per patient
           dataSource,
           location,
-          useRealWorldStats
+          useRealWorldStats,
+          trackProgress: true
         }
       });
 
-      if (seedError) {
-        throw new Error(`Error seeding database: ${seedError.message}`);
+      if (jobError) {
+        throw new Error(`Error seeding database: ${jobError.message}`);
       }
 
-      if (!seedData.success) {
-        throw new Error(seedData.error || "Unknown error occurred");
+      if (!jobData.success) {
+        throw new Error(jobData.error || "Unknown error occurred");
       }
+
+      const jobId = jobData.jobId;
+      
+      // Subscribe to progress updates if we have a job ID
+      if (jobId) {
+        subscribeToProgress(jobId);
+      }
+
+      setProgressData({
+        progress: 30,
+        stage: "Creating basic patient records..."
+      });
 
       // Extract the patient IDs
-      const patientIds = seedData.patients.map((patient: any) => patient.id);
+      const patientIds = jobData.patients.map((patient: any) => patient.id);
 
       // Now enhance each patient record with specified richness
+      setProgressData({
+        progress: 50,
+        stage: "Enhancing patient records with clinical data..."
+      });
+
       const { data: enhanceData, error: enhanceError } = await supabase.functions.invoke("generate-comprehensive-records", {
         body: { 
           patientIds,
@@ -80,13 +135,25 @@ export function usePatientDataGeneration() {
         throw new Error(`Error enhancing records: ${enhanceError.message}`);
       }
 
+      setProgressData({
+        progress: 95,
+        stage: "Finalizing data generation..."
+      });
+
+      // Simulate a small delay for completing the process
+      await new Promise(resolve => setTimeout(resolve, 500));
+
       const newResults = {
         patientCount: patientIds.length,
-        patients: seedData.patients,
+        patients: jobData.patients,
         enhancedData: enhanceData.results || []
       };
       
       setResults(newResults);
+      setProgressData({
+        progress: 100,
+        stage: "Complete"
+      });
 
       toast({
         title: "Database seeded successfully",
@@ -101,6 +168,10 @@ export function usePatientDataGeneration() {
         title: "Seeding failed",
         description: error.message || "An unknown error occurred"
       });
+      setProgressData({
+        progress: 0,
+        stage: "Failed"
+      });
       return null;
     } finally {
       setLoading(false);
@@ -110,6 +181,7 @@ export function usePatientDataGeneration() {
   return {
     loading,
     results,
+    progressData,
     generatePatientData
   };
 }

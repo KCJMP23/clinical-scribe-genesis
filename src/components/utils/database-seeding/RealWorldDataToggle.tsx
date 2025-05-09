@@ -1,7 +1,7 @@
 
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { InfoCircle } from "lucide-react";
+import { Info } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
 interface RealWorldDataToggleProps {
@@ -33,7 +33,7 @@ export function RealWorldDataToggle({
       
       {useRealWorldStats && (
         <Alert variant="default" className="bg-blue-50 border-blue-200 text-blue-800">
-          <InfoCircle className="h-4 w-4" />
+          <Info className="h-4 w-4" />
           <AlertDescription>
             Data will reflect <strong>{selectedState}</strong> demographics including age distribution, 
             ethnic distribution, and condition prevalence based on CDC and Census data.
@@ -43,7 +43,7 @@ export function RealWorldDataToggle({
       
       {!useRealWorldStats && (
         <Alert variant="default" className="bg-amber-50 border-amber-200 text-amber-800">
-          <InfoCircle className="h-4 w-4" />
+          <Info className="h-4 w-4" />
           <AlertDescription>
             Using uniform random distribution instead of real-world data. Patient conditions will not 
             reflect actual prevalence statistics for {selectedState}.

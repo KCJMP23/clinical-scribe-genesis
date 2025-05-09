@@ -47,10 +47,11 @@ const JobDetails = () => {
     }
   };
 
+  // Fix the issue with getStatusBadge function
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "completed":
-        return <Badge variant="success" className="flex items-center gap-1"><CheckCircle className="h-3 w-3" /> Completed</Badge>;
+        return <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 flex items-center gap-1"><CheckCircle className="h-3 w-3" /> Completed</Badge>;
       case "failed":
         return <Badge variant="destructive" className="flex items-center gap-1"><AlertTriangle className="h-3 w-3" /> Failed</Badge>;
       case "processing":
@@ -58,7 +59,7 @@ const JobDetails = () => {
       case "queued":
         return <Badge variant="secondary" className="flex items-center gap-1"><Clock className="h-3 w-3" /> Queued</Badge>;
       default:
-        return <Badge>{status}</Badge>;
+        return <Badge variant="outline">{status}</Badge>;
     }
   };
 
@@ -117,16 +118,15 @@ const JobDetails = () => {
     );
   }
 
-  // When accessing the configuration.patient_ids, use type assertion or conditional checks
+  // Fix the issue with job.configuration.patient_ids
   const patientIds = job.configuration && 
-    typeof job.configuration === 'object' ? 
-    (job.configuration as any).patient_ids || [] : 
+    typeof job.configuration === 'object' && 
+    job.configuration !== null ? 
+    // @ts-ignore - this is a known field in the configuration
+    job.configuration.patient_ids || [] : 
     [];
 
-  const patientCount = job.configuration && 
-    typeof job.configuration === 'object' ? 
-    ((job.configuration as any).patient_ids || []).length : 
-    0;
+  const patientCount = patientIds.length;
 
   return (
     <Layout>

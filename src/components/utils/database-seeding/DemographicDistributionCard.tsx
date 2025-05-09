@@ -1,167 +1,115 @@
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { getStateByName, getRegionalHealthData } from "./us-states-data";
-import { BarChart, Bar, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer } from "recharts";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { US_STATES } from "./us-states-data";
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, TooltipProps } from 'recharts';
+import { RegionalHealthStatistics } from "supabase/functions/generate-comprehensive-records/types/patient";
+import { NameType, ValueType } from "recharts/types/component/DefaultTooltipContent";
 
 interface DemographicDistributionCardProps {
   selectedState: string;
 }
 
 export function DemographicDistributionCard({ selectedState }: DemographicDistributionCardProps) {
-  const stateData = getStateByName(selectedState);
+  // Get regional health data from US_STATES
+  const stateData = US_STATES.find(state => state.name === selectedState);
   
-  if (!stateData) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Regional Demographics</CardTitle>
-          <CardDescription>No data available for the selected state</CardDescription>
-        </CardHeader>
-      </Card>
-    );
-  }
+  // Health prevalence data for the selected state
+  const healthData = stateData?.healthStatistics || {
+    heartDiseasePrevalence: 8.5,
+    cancerPrevalence: 5.2,
+    diabetesPrevalence: 10.8,
+    hypertensionPrevalence: 30.1,
+    obesityRate: 32.4
+  } as RegionalHealthStatistics;
   
-  const ethnicData = [
-    { name: 'White', value: stateData.populationData.ethnicDistribution.white },
-    { name: 'Black', value: stateData.populationData.ethnicDistribution.black },
-    { name: 'Hispanic', value: stateData.populationData.ethnicDistribution.hispanic },
-    { name: 'Asian', value: stateData.populationData.ethnicDistribution.asian },
-    { name: 'Other', value: stateData.populationData.ethnicDistribution.other }
+  // Prepare data for chart
+  const chartData = [
+    { name: 'Heart Disease', value: healthData.heartDiseasePrevalence },
+    { name: 'Cancer', value: healthData.cancerPrevalence },
+    { name: 'Diabetes', value: healthData.diabetesPrevalence },
+    { name: 'Hypertension', value: healthData.hypertensionPrevalence },
+    { name: 'Obesity', value: healthData.obesityRate }
   ];
   
-  const healthData = [
-    { name: 'Diabetes', value: stateData.healthData.diabetesPrevalence, unit: '%' },
-    { name: 'Hypertension', value: stateData.healthData.hypertensionPrevalence, unit: '%' },
-    { name: 'Obesity', value: stateData.healthData.obesityRate, unit: '%' },
-    { name: 'Heart Disease', value: stateData.healthData.heartDiseasePrevalence / 1000, unit: '%' },
-    { name: 'Cancer', value: stateData.healthData.cancerPrevalence / 1000, unit: '%' },
+  // Demographics data - placeholder, in a real implementation this would be from US census data
+  const demographicsData = [
+    { name: '0-20', value: 25 },
+    { name: '21-40', value: 28 },
+    { name: '41-60', value: 24 },
+    { name: '61-80', value: 18 },
+    { name: '81+', value: 5 }
   ];
   
-  // Get regional data for comparison
-  const regionalData = getRegionalHealthData(stateData.region);
-  const nationalAverages = {
-    diabetes: 10.5,
-    hypertension: 32.3,
-    obesity: 31.9,
-    heartDisease: 163.5 / 1000,
-    cancer: 152.4 / 1000
+  // Custom tooltip for the chart
+  const CustomTooltip = ({ active, payload, label }: TooltipProps<ValueType, NameType>) => {
+    if (active && payload && payload.length) {
+      // Fix the type issue with toFixed by checking and converting as needed
+      const value = payload[0].value;
+      const displayValue = typeof value === 'number' ? value.toFixed(1) : value;
+      
+      return (
+        <div className="bg-white dark:bg-gray-800 p-2 border rounded shadow-sm">
+          <p className="font-medium">{`${label}: ${displayValue}%`}</p>
+        </div>
+      );
+    }
+    return null;
   };
   
   return (
-    <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>{selectedState} Demographics</CardTitle>
-          <CardDescription>
-            Population: {stateData.populationData.totalPopulation.toLocaleString()} | 
-            Median Age: {stateData.populationData.medianAge} | 
-            Region: {stateData.region}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-6">
-            <div>
-              <h3 className="text-lg font-medium mb-2">Ethnic Distribution</h3>
-              <div className="h-64">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={ethnicData} layout="vertical">
-                    <XAxis type="number" domain={[0, 100]} unit="%" />
-                    <YAxis dataKey="name" type="category" width={80} />
-                    <Tooltip formatter={(value) => [`${value}%`, 'Percentage']} />
-                    <Bar dataKey="value" fill="#8884d8" name="Percentage" />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-            
-            <div>
-              <h3 className="text-lg font-medium mb-2">Health Conditions Prevalence</h3>
-              <p className="text-sm text-muted-foreground mb-2">
-                Patient generation will reflect these prevalence rates when using real-world statistics
-              </p>
-              <div className="h-64">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={healthData}>
-                    <XAxis dataKey="name" />
-                    <YAxis unit="%" />
-                    <Tooltip formatter={(value) => [`${value.toFixed(1)}%`, 'Prevalence']} />
-                    <Legend />
-                    <Bar dataKey="value" fill="#82ca9d" name="Prevalence" />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-            
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 bg-muted/30 rounded-md">
-              <div>
-                <h4 className="font-medium mb-1">Regional Comparison</h4>
-                <p className="text-sm text-muted-foreground">
-                  Obesity rate in {selectedState} is {stateData.healthData.obesityRate}% compared to the 
-                  {stateData.region} regional average of {regionalData?.obesityRate.toFixed(1)}%
-                </p>
-              </div>
-              <div>
-                <h4 className="font-medium mb-1">National Comparison</h4>
-                <p className="text-sm text-muted-foreground">
-                  Diabetes prevalence in {selectedState} is {stateData.healthData.diabetesPrevalence}% compared to the
-                  national average of {nationalAverages.diabetes}%
-                </p>
-              </div>
-            </div>
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-lg">Regional Health Statistics: {selectedState}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        <div>
+          <h3 className="font-medium mb-2">Disease Prevalence (%)</h3>
+          <div className="h-[200px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={chartData} layout="vertical" margin={{ left: 20, right: 20 }}>
+                <XAxis type="number" domain={[0, 'dataMax + 5']} />
+                <YAxis dataKey="name" type="category" width={100} />
+                <Tooltip content={<CustomTooltip />} />
+                <Bar 
+                  dataKey="value" 
+                  fill="#3b82f6" 
+                  radius={[0, 4, 4, 0]}
+                  label={{ 
+                    position: 'right', 
+                    formatter: (value: number) => `${value.toFixed(1)}%`,
+                    fill: '#6b7280',
+                    fontSize: 12
+                  }}
+                />
+              </BarChart>
+            </ResponsiveContainer>
           </div>
-        </CardContent>
-      </Card>
-      
-      <Card>
-        <CardHeader>
-          <CardTitle>Disease Prevalence Effects</CardTitle>
-          <CardDescription>
-            How real-world statistics influence generated patient data
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-3">
-            <p>
-              When generating synthetic patients in <strong>{selectedState}</strong>, the following real-world patterns
-              will be represented:
-            </p>
-            
-            <ul className="list-disc pl-5 space-y-2">
-              {stateData.healthData.obesityRate > nationalAverages.obesity && (
-                <li>Higher prevalence of obesity-related conditions</li>
-              )}
-              
-              {stateData.healthData.diabetesPrevalence > nationalAverages.diabetes && (
-                <li>Increased diabetes rates and related complications</li>
-              )}
-              
-              {stateData.healthData.heartDiseasePrevalence > nationalAverages.heartDisease * 1000 && (
-                <li>Higher incidence of cardiovascular disease</li>
-              )}
-              
-              {stateData.populationData.medianAge > 40 && (
-                <li>More age-related conditions due to older population (median age: {stateData.populationData.medianAge})</li>
-              )}
-              
-              {stateData.region === "South" && (
-                <li>Regional health patterns typical of the Southern United States</li>
-              )}
-              
-              {stateData.region === "West" && stateData.name === "California" && (
-                <li>Higher rates of skin cancer and environmental health conditions</li>
-              )}
-              
-              {stateData.region === "Northeast" && (
-                <li>Disease patterns consistent with urban Northeastern populations</li>
-              )}
-            </ul>
-            
-            <p className="text-sm text-muted-foreground mt-2">
-              Data sources: CDC, U.S. Census Bureau, and NIH public health statistics
-            </p>
+        </div>
+        
+        <div>
+          <h3 className="font-medium mb-2">Age Distribution (%)</h3>
+          <div className="h-[180px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={demographicsData} margin={{ left: 20, right: 20 }}>
+                <XAxis dataKey="name" />
+                <YAxis domain={[0, 'dataMax + 5']} />
+                <Tooltip content={<CustomTooltip />} />
+                <Bar 
+                  dataKey="value" 
+                  fill="#10b981" 
+                  radius={[4, 4, 0, 0]}
+                  label={{ 
+                    position: 'top', 
+                    formatter: (value: number) => `${value}%`,
+                    fill: '#6b7280',
+                    fontSize: 12
+                  }}
+                />
+              </BarChart>
+            </ResponsiveContainer>
           </div>
-        </CardContent>
-      </Card>
-    </div>
+        </div>
+      </CardContent>
+    </Card>
   );
 }

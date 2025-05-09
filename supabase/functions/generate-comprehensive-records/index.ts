@@ -33,7 +33,8 @@ serve(async (req: Request) => {
       recordRichness = 10, 
       dataSource = 'full',
       useRealWorldStats = true,
-      location = 'Massachusetts'
+      location = 'Massachusetts',
+      jobId = null
     } = await req.json();
 
     if (!patientIds || !Array.isArray(patientIds) || patientIds.length === 0) {
@@ -43,10 +44,36 @@ serve(async (req: Request) => {
       );
     }
 
+    // Function to update the job progress
+    const updateJobProgress = async (progress: number, jobId: string | null) => {
+      if (!jobId) return;
+
+      try {
+        await supabaseClient
+          .from("generation_jobs")
+          .update({ progress })
+          .eq("id", jobId);
+      } catch (error) {
+        console.error("Error updating job progress:", error);
+      }
+    };
+
     // Process each patient
+    const totalPatients = patientIds.length;
     const results = [];
+    let currentPatient = 0;
+
     for (const patientId of patientIds) {
-      console.log(`Enhancing records for patient ID: ${patientId}`);
+      currentPatient++;
+      console.log(`Enhancing records for patient ID: ${patientId} (${currentPatient}/${totalPatients})`);
+      
+      // Calculate progress (50-90% range for record enhancement)
+      const progressPercentage = 50 + Math.floor((currentPatient / totalPatients) * 40);
+      
+      // Update job progress if we have a job ID
+      if (jobId) {
+        await updateJobProgress(progressPercentage, jobId);
+      }
       
       // Fetch patient data
       const { data: patientData, error: patientError } = await supabaseClient
@@ -81,6 +108,11 @@ serve(async (req: Request) => {
         patientName: `${patientData.first_name} ${patientData.last_name}`,
         addedData: enhancedData
       });
+    }
+
+    // Update to 95% when finishing patient processing
+    if (jobId) {
+      await updateJobProgress(95, jobId);
     }
 
     return new Response(
