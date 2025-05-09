@@ -9,9 +9,17 @@ interface DemographicDistributionCardProps {
   selectedState: string;
 }
 
+// Ensure US_STATES has the healthStatistics property
+interface StateData {
+  name: string;
+  abbreviation: string;
+  healthStatistics?: RegionalHealthStatistics;
+  // Add any other properties that exist in the US_STATES data
+}
+
 export function DemographicDistributionCard({ selectedState }: DemographicDistributionCardProps) {
   // Get regional health data from US_STATES
-  const stateData = US_STATES.find(state => state.name === selectedState);
+  const stateData = US_STATES.find(state => state.name === selectedState) as StateData;
   
   // Health prevalence data for the selected state
   const healthData = stateData?.healthStatistics || {

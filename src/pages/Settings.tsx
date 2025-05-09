@@ -30,6 +30,7 @@ interface UserPreferences {
     jobCompletionAlert: boolean;
     newFeatureNotifications: boolean;
   };
+  [key: string]: any; // Add index signature to make compatible with Json type
 }
 
 const defaultPreferences: UserPreferences = {
@@ -76,9 +77,18 @@ const Settings = () => {
 
       if (error) throw error;
       
-      if (data) {
-        // Use the filter_data field to store preferences
-        setPreferences(data.filter_data as UserPreferences || defaultPreferences);
+      if (data && data.filter_data) {
+        // Use the filter_data field to store preferences, cast to required type after validation
+        const storedPrefs = data.filter_data as Record<string, any>;
+        
+        // Validate the structure before assigning
+        if (
+          storedPrefs.appearance && 
+          storedPrefs.accessibility && 
+          storedPrefs.notifications
+        ) {
+          setPreferences(storedPrefs as UserPreferences);
+        }
       }
     } catch (error) {
       console.error("Error loading user preferences:", error);
@@ -106,12 +116,14 @@ const Settings = () => {
         
       if (fetchError) throw fetchError;
       
+      const preferencesJson = JSON.parse(JSON.stringify(preferences)); // Safely convert to Json-compatible
+      
       if (existingPref) {
         // Update existing preferences
         const { error } = await supabase
           .from("saved_filters")
           .update({
-            filter_data: preferences,
+            filter_data: preferencesJson,
             updated_at: new Date().toISOString()
           })
           .eq("id", existingPref.id);
@@ -125,7 +137,7 @@ const Settings = () => {
             name: "User Preferences",
             user_id: user.id,
             filter_type: "user_preferences",
-            filter_data: preferences
+            filter_data: preferencesJson
           });
           
         if (error) throw error;

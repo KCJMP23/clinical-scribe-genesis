@@ -34,6 +34,7 @@ export interface TemplateField {
   size?: "small" | "medium" | "large";
   chartType?: "bar" | "line" | "pie";
   dataSource?: string;
+  [key: string]: any; // Add index signature to make compatible with Json type
 }
 
 export interface ReportTemplate {
@@ -217,7 +218,7 @@ export function ReportTemplateBuilder({ initialTemplate, onSave, onPreview }: Re
           .update({
             name: templateData.name,
             filter_data: {
-              fields: templateData.fields,
+              fields: JSON.parse(JSON.stringify(templateData.fields)), // Serialize to make compatible with Json type
               description: templateData.description
             },
             updated_at: new Date().toISOString()
@@ -234,7 +235,7 @@ export function ReportTemplateBuilder({ initialTemplate, onSave, onPreview }: Re
             filter_type: "report_template",
             user_id: user.id,
             filter_data: {
-              fields: templateData.fields,
+              fields: JSON.parse(JSON.stringify(templateData.fields)), // Serialize to make compatible with Json type
               description: templateData.description
             },
             created_at: new Date().toISOString(),

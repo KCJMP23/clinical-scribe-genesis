@@ -220,6 +220,35 @@ const Patients = () => {
     }
   };
   
+  const loadSavedFilter = async (filterId: string) => {
+    try {
+      const { data, error } = await supabase
+        .from('saved_filters')
+        .select('*')
+        .eq('id', filterId)
+        .eq('filter_type', 'patient_search')
+        .single();
+      
+      if (error) throw error;
+      
+      if (data && data.filter_data) {
+        // Validate filter_data structure before accessing patientFilter
+        const filterData = data.filter_data as Record<string, any>;
+        if (filterData && typeof filterData === 'object' && 'patientFilter' in filterData) {
+          setFilterValues(filterData.patientFilter);
+          setActiveFilter({ id: data.id, name: data.name });
+        }
+      }
+    } catch (error) {
+      console.error('Error loading saved filter:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Failed to load filter',
+        description: 'There was an error loading your saved filter.'
+      });
+    }
+  };
+
   const activeFilterCount = Object.keys(activeFilters).length;
 
   return (

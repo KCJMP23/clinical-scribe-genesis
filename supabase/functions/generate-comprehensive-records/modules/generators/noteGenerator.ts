@@ -6,7 +6,7 @@ import {
   formatMedications, 
   formatClinicalSection, 
   generateTelegraphicStatement 
-} from "../../../../../src/utils/medical/index.ts";
+} from "../../../../../src/utils/medical-abbreviations.ts";
 
 /**
  * Generate clinical notes for a patient
