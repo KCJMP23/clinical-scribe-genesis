@@ -1,12 +1,10 @@
 // Update the imports in the file
 import { PatientRecord, DataSource } from "../../types/patient.ts";
 import { 
-  applyMedicalShorthand, 
-  generateVitalSigns, 
-  formatMedications, 
-  formatClinicalSection, 
-  generateTelegraphicStatement 
-} from "../../../../../src/utils/medical-abbreviations.ts";
+  medicalAbbreviations,
+  historyAbbreviations,
+  soapAbbreviations
+} from "../../../../../src/utils/medical/abbreviations.ts";
 
 /**
  * Generate clinical notes for a patient

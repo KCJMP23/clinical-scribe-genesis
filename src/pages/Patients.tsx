@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { Layout } from "@/components/layout/Layout";
 import { supabase } from "@/integrations/supabase/client";
@@ -150,10 +151,15 @@ const Patients = () => {
         
       if (error) throw error;
       
+      // Update to safely handle the JSON data from filter_data
       setSavedFilters(data.map(filter => ({
         id: filter.id,
         name: filter.name,
-        patientFilter: filter.filter_data?.patientFilter || undefined,
+        // Safely access patientFilter property if it exists in filter_data
+        patientFilter: filter.filter_data && 
+          typeof filter.filter_data === 'object' && 
+          'patientFilter' in filter.filter_data ? 
+          filter.filter_data.patientFilter : undefined,
       })));
     } catch (error) {
       console.error("Error fetching saved filters:", error);
@@ -235,8 +241,10 @@ const Patients = () => {
         // Validate filter_data structure before accessing patientFilter
         const filterData = data.filter_data as Record<string, any>;
         if (filterData && typeof filterData === 'object' && 'patientFilter' in filterData) {
-          setFilterValues(filterData.patientFilter);
-          setActiveFilter({ id: data.id, name: data.name });
+          // Replace the undefined functions with appropriate implementations
+          // Set the filter values directly to activeFilters
+          setActiveFilters(filterData.patientFilter);
+          // No need for setActiveFilter - we're directly using activeFilters state
         }
       }
     } catch (error) {

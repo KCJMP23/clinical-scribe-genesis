@@ -78,7 +78,7 @@ const Settings = () => {
       if (error) throw error;
       
       if (data && data.filter_data) {
-        // Use the filter_data field to store preferences, cast to required type after validation
+        // Use the filter_data field to store preferences
         const storedPrefs = data.filter_data as Record<string, any>;
         
         // Validate the structure before assigning
@@ -87,7 +87,12 @@ const Settings = () => {
           storedPrefs.accessibility && 
           storedPrefs.notifications
         ) {
-          setPreferences(storedPrefs as UserPreferences);
+          // Safe type assertion after validation
+          setPreferences({
+            appearance: storedPrefs.appearance,
+            accessibility: storedPrefs.accessibility,
+            notifications: storedPrefs.notifications
+          } as UserPreferences);
         }
       }
     } catch (error) {
@@ -116,7 +121,12 @@ const Settings = () => {
         
       if (fetchError) throw fetchError;
       
-      const preferencesJson = JSON.parse(JSON.stringify(preferences)); // Safely convert to Json-compatible
+      // Convert preferences to a plain object for JSON compatibility
+      const preferencesJson = {
+        appearance: preferences.appearance,
+        accessibility: preferences.accessibility,
+        notifications: preferences.notifications
+      };
       
       if (existingPref) {
         // Update existing preferences

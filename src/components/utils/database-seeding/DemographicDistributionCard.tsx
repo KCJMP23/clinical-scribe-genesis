@@ -15,6 +15,7 @@ interface StateData {
   abbreviation: string;
   healthStatistics?: RegionalHealthStatistics;
   // Add any other properties that exist in the US_STATES data
+  [key: string]: any; // Add index signature for additional properties
 }
 
 export function DemographicDistributionCard({ selectedState }: DemographicDistributionCardProps) {
