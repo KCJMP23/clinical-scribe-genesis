@@ -1,6 +1,19 @@
 
 import { cn } from "@/lib/utils";
-import { LayoutDashboard, FilePlus, Users, Clock, Settings, FileText, Database, Shield } from "lucide-react";
+import { 
+  LayoutDashboard, 
+  FilePlus, 
+  Users, 
+  Clock, 
+  Settings, 
+  FileText, 
+  Database, 
+  Shield,
+  GraduationCap,
+  FileBarChart,
+  Building,
+  BookOpen
+} from "lucide-react";
 import { NavLink } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -23,6 +36,64 @@ export function MainNavigation({ className, ...props }: MainNavigationProps) {
         <LayoutDashboard className="h-4 w-4" />
         <span>Dashboard</span>
       </NavLink>
+      
+      {/* Education & CME Section */}
+      <div className="my-2 px-3">
+        <div className="text-xs uppercase font-semibold text-white/60 mb-1">Education</div>
+      </div>
+      <NavLink
+        to="/education"
+        className={({ isActive }) =>
+          cn(
+            "sidebar-nav-item text-white",
+            isActive ? "active" : ""
+          )
+        }
+      >
+        <GraduationCap className="h-4 w-4" />
+        <span>My Learning</span>
+      </NavLink>
+      <NavLink
+        to="/course-management"
+        className={({ isActive }) =>
+          cn(
+            "sidebar-nav-item text-white",
+            isActive ? "active" : ""
+          )
+        }
+      >
+        <BookOpen className="h-4 w-4" />
+        <span>Course Management</span>
+      </NavLink>
+      <NavLink
+        to="/sponsor-dashboard"
+        className={({ isActive }) =>
+          cn(
+            "sidebar-nav-item text-white",
+            isActive ? "active" : ""
+          )
+        }
+      >
+        <Building className="h-4 w-4" />
+        <span>Sponsor Portal</span>
+      </NavLink>
+      <NavLink
+        to="/accreditation"
+        className={({ isActive }) =>
+          cn(
+            "sidebar-nav-item text-white",
+            isActive ? "active" : ""
+          )
+        }
+      >
+        <FileBarChart className="h-4 w-4" />
+        <span>Accreditation</span>
+      </NavLink>
+      
+      {/* Original Navigation Items */}
+      <div className="my-2 px-3">
+        <div className="text-xs uppercase font-semibold text-white/60 mb-1">Clinical Tools</div>
+      </div>
       <NavLink
         to="/patients"
         className={({ isActive }) =>

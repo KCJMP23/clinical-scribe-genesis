@@ -18,6 +18,11 @@ import DatabaseSeed from '@/pages/DatabaseSeed';
 import HealthcareAPI from '@/pages/HealthcareAPI';
 import LandingPage from '@/pages/LandingPage';
 import { AuthProvider } from '@/contexts/AuthContext';
+import Education from '@/pages/Education';
+import CourseDetail from '@/pages/CourseDetail';
+import CourseManagement from '@/pages/CourseManagement';
+import SponsorDashboard from '@/pages/SponsorDashboard';
+import AccreditationCenter from '@/pages/AccreditationCenter';
 
 function App() {
   return (
@@ -39,6 +44,12 @@ function App() {
           <Route path="/profile" element={<Profile />} />
           <Route path="/database-seed" element={<DatabaseSeed />} />
           <Route path="/healthcare-api" element={<HealthcareAPI />} />
+          {/* Education & CME Routes */}
+          <Route path="/education" element={<Education />} />
+          <Route path="/education/course/:id" element={<CourseDetail />} />
+          <Route path="/course-management" element={<CourseManagement />} />
+          <Route path="/sponsor-dashboard" element={<SponsorDashboard />} />
+          <Route path="/accreditation" element={<AccreditationCenter />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </BrowserRouter>
