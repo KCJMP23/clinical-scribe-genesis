@@ -17,29 +17,32 @@ import NoteGeneration from '@/pages/NoteGeneration';
 import DatabaseSeed from '@/pages/DatabaseSeed';
 import HealthcareAPI from '@/pages/HealthcareAPI';
 import LandingPage from '@/pages/LandingPage';
+import { AuthProvider } from '@/contexts/AuthContext';
 
 function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<LandingPage />} />
-        <Route path="/auth" element={<Auth />} />
-        <Route path="/dashboard" element={<Dashboard />} />
-        <Route path="/patients" element={<Patients />} />
-        <Route path="/patients/new" element={<NewPatient />} />
-        <Route path="/patients/:id" element={<PatientDetail />} />
-        <Route path="/patients/:id/enhanced" element={<PatientEnhanced />} />
-        <Route path="/generate" element={<Generate />} />
-        <Route path="/history" element={<History />} />
-        <Route path="/history/job/:id" element={<JobDetails />} />
-        <Route path="/note-generation" element={<NoteGeneration />} />
-        <Route path="/settings" element={<Settings />} />
-        <Route path="/profile" element={<Profile />} />
-        <Route path="/database-seed" element={<DatabaseSeed />} />
-        <Route path="/healthcare-api" element={<HealthcareAPI />} />
-        <Route path="*" element={<NotFound />} />
-      </Routes>
-    </BrowserRouter>
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/auth" element={<Auth />} />
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/patients" element={<Patients />} />
+          <Route path="/patients/new" element={<NewPatient />} />
+          <Route path="/patients/:id" element={<PatientDetail />} />
+          <Route path="/patients/:id/enhanced" element={<PatientEnhanced />} />
+          <Route path="/generate" element={<Generate />} />
+          <Route path="/history" element={<History />} />
+          <Route path="/history/job/:id" element={<JobDetails />} />
+          <Route path="/note-generation" element={<NoteGeneration />} />
+          <Route path="/settings" element={<Settings />} />
+          <Route path="/profile" element={<Profile />} />
+          <Route path="/database-seed" element={<DatabaseSeed />} />
+          <Route path="/healthcare-api" element={<HealthcareAPI />} />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
   );
 }
 

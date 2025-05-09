@@ -1,7 +1,7 @@
 
 import React from "react";
 import { Header } from "@/components/layout/Header";
-import { AppSidebar as Sidebar } from "@/components/layout/Sidebar";
+import { AppSidebar } from "@/components/layout/Sidebar";
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -12,7 +12,7 @@ export function Layout({ children }: LayoutProps) {
     <div className="min-h-screen flex flex-col">
       <Header />
       <div className="flex flex-1">
-        <Sidebar />
+        <AppSidebar />
         <main className="flex-1 overflow-y-auto bg-background">
           {children}
         </main>
