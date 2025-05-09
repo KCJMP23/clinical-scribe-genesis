@@ -1,4 +1,5 @@
 
+// Just update the CORS headers and OPTIONS handler at the top of the file
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.23.0";
@@ -15,6 +16,21 @@ import {
 } from "./utils.ts";
 import { generateSystemPrompt, generateUserMessage } from "./promptGenerator.ts";
 import { generateNoteWithOpenAI } from "./openaiClient.ts";
+
+// Define CORS headers for REST API access
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS'
+};
+
+// Enhanced function to handle OPTIONS requests
+function handleCorsOptions() {
+  return new Response(null, {
+    status: 204,
+    headers: corsHeaders
+  });
+}
 
 serve(async (req) => {
   // Handle CORS preflight requests

@@ -16,17 +16,18 @@ Your task is to generate a realistic ${noteType} based on the patient informatio
 
 Your note should:
 - Follow standard ${noteType} format and structure
-- Use appropriate clinical terminology and abbreviations
+- Use appropriate clinical terminology and medical abbreviations
 - Match the detail level requested (${detailLevel})
 - Include only information that would be realistically available
-- Use telegraphic language typical of clinical notes
-- Include appropriate section headers`;
+- Use telegraphic language typical of clinical notes (shorter phrases, not full sentences)
+- Include appropriate section headers
+- Write from the perspective of a healthcare provider`;
 
   // Adjust based on detail level
   if (detailLevel === "brief") {
-    prompt += `\n\nCreate a concise note with essential information only. Focus on key findings and recommendations.`;
+    prompt += `\n\nCreate a concise note with essential information only. Focus on key findings and recommendations. Use even more telegraphic style and abbreviations.`;
   } else if (detailLevel === "detailed") {
-    prompt += `\n\nCreate a comprehensive note with thorough documentation. Include detailed findings, assessments, and plans.`;
+    prompt += `\n\nCreate a comprehensive note with thorough documentation. Include detailed findings, assessments, and plans, still using appropriate medical abbreviations and telegraphic style.`;
   }
 
   // Add guidance for specific note types
@@ -57,15 +58,28 @@ End with a brief statement thanking the referring provider.`;
 - Use "c/o" for "complains of"
 - Use "s/p" for "status post"
 - Use "h/o" for "history of"
-- Use "Pt" for "patient"
+- Use "pt" for "patient" 
+- Use "dx" for "diagnosis"
+- Use "hx" for "history"
+- Use "tx" for "treatment"
+- Use "sx" for "symptoms"
 - Use "VS" for "vital signs"
 - Use "WNL" for "within normal limits"
 - Use "NAD" for "no acute distress"
 - Use "SOB" for "shortness of breath"
-- Use medication shorthand like "PO" (by mouth), "BID" (twice daily), "PRN" (as needed)
+- Use "CP" for "chest pain"
+- Use "N/V" for "nausea/vomiting"
+- Use "f/u" for "follow up"
+- Use "w/" for "with" and "w/o" for "without"
+- Use "bilat" for "bilateral"
+- Use "A&Ox3" for "alert and oriented to person, place, and time"
+- Use medication shorthand like "PO" (by mouth), "BID" (twice daily), "TID" (three times daily), "QID" (four times daily), "PRN" (as needed)
 
 Use telegraphic language - shorter phrases typical of clinical notes rather than complete sentences.
-For example: "Pt reports SOB x2 days. No fever. Denies chest pain."`;
+For example: 
+- "Pt c/o SOB x2 days. No fever. Denies CP."
+- "Gen: NAD. VS stable. Lungs CTA bilat."
+- "A/P: HTN - cont Lisinopril, monitor BP"`;
 
   // Add template-specific instructions if a template was provided
   if (template) {
@@ -142,10 +156,11 @@ Document a complete physical examination appropriate for the patient's condition
 
   // Request proper clinical formatting and abbreviations
   message += `Format this note as an authentic clinical document with:
-- Appropriate clinical shorthand and abbreviations
+- Appropriate clinical shorthand and abbreviations as used in real EHR systems
 - Telegraphic language (shorter phrases typical of clinical notes)
 - Standard section formatting for this note type
-- Date and signature line at the end\n\n`;
+- Date and signature line at the end
+- Slightly varied level of detail or conciseness between sections to reflect natural documentation style\n\n`;
 
   // Add template-specific information
   if (template) {
