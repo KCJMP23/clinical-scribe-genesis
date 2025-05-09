@@ -10,17 +10,8 @@ import { usePatientData } from "@/hooks/usePatientData";
 import { PatientLoading } from "@/components/patient/PatientLoading";
 import { PatientNotFound } from "@/components/patient/PatientNotFound";
 import { usePatientAIEnhancement } from "@/components/patient/PatientAIEnhancement";
-import { NoteSummarizer } from "@/components/note-generation/NoteSummarizer";
-import { PatientOutcomeChart } from "@/components/analytics/PatientOutcomeChart";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle
-} from "@/components/ui/dialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Card, CardContent } from "@/components/ui/card";
+import { PatientAnalyticsDashboard } from "@/components/patient/dashboard/PatientAnalyticsDashboard";
+import { NoteSummaryDialog } from "@/components/patient/dialogs/NoteSummaryDialog";
 
 const PatientEnhanced = () => {
   const { id } = useParams<{ id: string }>();
@@ -96,77 +87,7 @@ const PatientEnhanced = () => {
         />
         
         {/* Analytics Dashboard */}
-        <div className="mb-6">
-          <Tabs defaultValue="outcomes" className="w-full">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-2xl font-semibold">Patient Analytics</h2>
-              <TabsList>
-                <TabsTrigger value="outcomes">Outcomes</TabsTrigger>
-                <TabsTrigger value="timeline">Timeline</TabsTrigger>
-                <TabsTrigger value="medications">Medications</TabsTrigger>
-              </TabsList>
-            </div>
-            
-            <TabsContent value="outcomes" className="mt-0">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <PatientOutcomeChart 
-                  patientId={id}
-                  title="Treatment Progress" 
-                  description="Patient treatment adherence and symptom improvement"
-                  chartType="line"
-                  metricType="progress"
-                />
-                <PatientOutcomeChart 
-                  patientId={id}
-                  title="Vital Signs" 
-                  description="Trends in patient vital sign measurements"
-                  chartType="line"
-                  metricType="vitals"
-                />
-              </div>
-            </TabsContent>
-            
-            <TabsContent value="timeline" className="mt-0">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <PatientOutcomeChart 
-                  patientId={id}
-                  title="Lab Results" 
-                  description="Trends in key laboratory metrics"
-                  chartType="bar"
-                  metricType="labs"
-                  timeRange="quarter"
-                />
-                <Card>
-                  <CardContent className="pt-6">
-                    <p className="text-muted-foreground text-center h-64 flex items-center justify-center">
-                      Timeline visualization coming soon
-                    </p>
-                  </CardContent>
-                </Card>
-              </div>
-            </TabsContent>
-            
-            <TabsContent value="medications" className="mt-0">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <PatientOutcomeChart 
-                  patientId={id}
-                  title="Medication Efficacy" 
-                  description="Medication response over time"
-                  chartType="line"
-                  metricType="medications"
-                  timeRange="month"
-                />
-                <PatientOutcomeChart 
-                  patientId={id}
-                  title="Medication Response" 
-                  description="Overall medication effectiveness"
-                  chartType="pie"
-                  metricType="medications"
-                />
-              </div>
-            </TabsContent>
-          </Tabs>
-        </div>
+        <PatientAnalyticsDashboard patientId={id!} />
         
         {/* View mode selection */}
         <ViewModeSelector viewMode={viewMode} setViewMode={setViewMode} />
@@ -192,23 +113,13 @@ const PatientEnhanced = () => {
         )}
         
         {/* Note Summarization Dialog */}
-        <Dialog open={showSummaryDialog} onOpenChange={setShowSummaryDialog}>
-          <DialogContent className="sm:max-w-[700px]">
-            <DialogHeader>
-              <DialogTitle>Clinical Note Summarization</DialogTitle>
-              <DialogDescription>
-                Generate an AI-powered summary of this patient's clinical notes
-              </DialogDescription>
-            </DialogHeader>
-            <div className="mt-4">
-              <NoteSummarizer 
-                noteId={selectedNoteId || undefined}
-                noteContent={selectedNoteContent || undefined}
-                patientId={id}
-              />
-            </div>
-          </DialogContent>
-        </Dialog>
+        <NoteSummaryDialog
+          isOpen={showSummaryDialog}
+          onOpenChange={setShowSummaryDialog}
+          selectedNoteId={selectedNoteId}
+          selectedNoteContent={selectedNoteContent}
+          patientId={id}
+        />
       </div>
     </LayoutWithFAB>
   );
