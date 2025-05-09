@@ -1,15 +1,11 @@
 
 import { useState, useEffect } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { NoteTemplate } from "@/services/NoteTemplateService";
-import { BasicNoteTab } from "./tabs/BasicNoteTab";
-import { TemplatesTab } from "./tabs/TemplatesTab";
-import { AdvancedTab } from "./tabs/AdvancedTab";
 import { NOTE_TYPES } from "./NoteTypeOptions";
+import { TabsContainer } from "./generator-components/TabsContainer";
+import { generateNoteRequest } from "./generator-components/NoteGenerationService";
 
 interface NoteGeneratorProps {
   patientId: string;
@@ -17,12 +13,15 @@ interface NoteGeneratorProps {
   onNoteTypeChange?: (noteType: string) => void;
 }
 
-export function NoteGenerator({ patientId, onNoteGenerated, onNoteTypeChange }: NoteGeneratorProps) {
+export function NoteGenerator({ 
+  patientId, 
+  onNoteGenerated, 
+  onNoteTypeChange 
+}: NoteGeneratorProps) {
   const [selectedNoteType, setSelectedNoteType] = useState<string>("");
   const [isGenerating, setIsGenerating] = useState(false);
   const [useAdvancedOptions, setUseAdvancedOptions] = useState(false);
   const [customInstructions, setCustomInstructions] = useState("");
-  const [activeTab, setActiveTab] = useState("basic");
   const [selectedTemplate, setSelectedTemplate] = useState<NoteTemplate | null>(null);
   const { toast } = useToast();
   const { user } = useAuth();
@@ -81,42 +80,14 @@ export function NoteGenerator({ patientId, onNoteGenerated, onNoteTypeChange }: 
     setIsGenerating(true);
 
     try {
-      // Default detail level
-      let detailLevel = "medium";
-      
-      // Prepare the request payload
-      const requestPayload: any = {
+      // Generate the note using our service
+      await generateNoteRequest({
         patientId,
         noteType: selectedNoteType,
-        detailLevel
-      };
-      
-      // Add template information if selected
-      if (selectedTemplate) {
-        requestPayload.template = {
-          id: selectedTemplate.id,
-          name: selectedTemplate.name
-        };
-      }
-      
-      // Add advanced options if enabled
-      if (useAdvancedOptions && customInstructions.trim()) {
-        requestPayload.customInstructions = customInstructions.trim();
-      }
-      
-      // Call the edge function
-      const { data, error } = await supabase.functions.invoke("generate-clinical-note", {
-        body: requestPayload,
+        template: selectedTemplate,
+        customInstructions: useAdvancedOptions ? customInstructions : ""
       });
-
-      if (error) {
-        throw new Error(error.message);
-      }
-
-      if (data.error) {
-        throw new Error(data.error);
-      }
-
+      
       toast({
         title: "Note generated successfully",
         description: `A new ${selectedNoteType} has been created.`,
@@ -138,53 +109,18 @@ export function NoteGenerator({ patientId, onNoteGenerated, onNoteTypeChange }: 
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Generate Clinical Note</CardTitle>
-        <CardDescription>
-          Create an AI-generated clinical note for this patient
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="mb-4">
-            <TabsTrigger value="basic">Basic</TabsTrigger>
-            <TabsTrigger value="templates">Templates</TabsTrigger>
-            <TabsTrigger value="advanced">Advanced</TabsTrigger>
-          </TabsList>
-          
-          <TabsContent value="basic">
-            <BasicNoteTab 
-              selectedNoteType={selectedNoteType}
-              onNoteTypeChange={handleNoteTypeChange}
-              useAdvancedOptions={useAdvancedOptions}
-              onAdvancedOptionsChange={setUseAdvancedOptions}
-              isGenerating={isGenerating}
-              onGenerate={generateNote}
-            />
-          </TabsContent>
-          
-          <TabsContent value="templates">
-            <TemplatesTab 
-              selectedTemplate={selectedTemplate}
-              onSelectTemplate={handleSelectTemplate}
-              selectedNoteType={selectedNoteType}
-              isGenerating={isGenerating}
-              onGenerate={generateNote}
-            />
-          </TabsContent>
-          
-          <TabsContent value="advanced">
-            <AdvancedTab 
-              customInstructions={customInstructions}
-              onCustomInstructionsChange={setCustomInstructions}
-              selectedNoteType={selectedNoteType}
-              isGenerating={isGenerating}
-              onGenerate={generateNote}
-            />
-          </TabsContent>
-        </Tabs>
-      </CardContent>
-    </Card>
+    <TabsContainer
+      selectedNoteType={selectedNoteType}
+      onNoteTypeChange={handleNoteTypeChange}
+      useAdvancedOptions={useAdvancedOptions}
+      onAdvancedOptionsChange={setUseAdvancedOptions}
+      customInstructions={customInstructions}
+      onCustomInstructionsChange={setCustomInstructions}
+      selectedTemplate={selectedTemplate}
+      onSelectTemplate={handleSelectTemplate}
+      isGenerating={isGenerating}
+      onGenerate={generateNote}
+      patientId={patientId}
+    />
   );
 }
