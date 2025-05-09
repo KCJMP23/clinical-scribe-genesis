@@ -1,114 +1,145 @@
 
+import { useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
-import { LayoutDashboard, FilePlus, Users, Clock, Settings, FileText, Database, Shield } from "lucide-react";
-import { NavLink } from "react-router-dom";
-import { useAuth } from "@/contexts/AuthContext";
+import {
+  FileText,
+  Users,
+  Database,
+  History,
+  Settings,
+  FileJson,
+  CloudCog,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
-interface MainNavigationProps extends React.HTMLAttributes<HTMLElement> {}
+interface MainNavigationProps extends React.HTMLAttributes<HTMLDivElement> {
+  collapsed?: boolean;
+}
 
-export function MainNavigation({ className, ...props }: MainNavigationProps) {
-  const { user } = useAuth();
+export function MainNavigation({
+  className,
+  collapsed = false,
+}: MainNavigationProps) {
+  const location = useLocation();
+  
+  const isActive = (path: string) => {
+    return location.pathname === path || location.pathname.startsWith(`${path}/`);
+  };
 
   return (
-    <nav className={cn("grid gap-1", className)} {...props}>
-      <NavLink
-        to="/dashboard"
-        className={({ isActive }) =>
-          cn(
-            "sidebar-nav-item text-white",
-            isActive ? "active" : ""
-          )
-        }
+    <div className={cn("flex flex-col gap-2 py-2", className)}>
+      <Button
+        variant={isActive("/dashboard") ? "default" : "ghost"}
+        className={cn(
+          "justify-start",
+          collapsed && "justify-center"
+        )}
+        asChild
       >
-        <LayoutDashboard className="h-4 w-4" />
-        <span>Dashboard</span>
-      </NavLink>
-      <NavLink
-        to="/patients"
-        className={({ isActive }) =>
-          cn(
-            "sidebar-nav-item text-white",
-            isActive ? "active" : ""
-          )
-        }
+        <a href="/dashboard">
+          <FileText className="h-4 w-4 mr-2" />
+          {!collapsed && <span>Dashboard</span>}
+        </a>
+      </Button>
+
+      <Button
+        variant={isActive("/patients") ? "default" : "ghost"}
+        className={cn(
+          "justify-start",
+          collapsed && "justify-center"
+        )}
+        asChild
       >
-        <Users className="h-4 w-4" />
-        <span>Patients</span>
-      </NavLink>
-      <NavLink
-        to="/healthcare-api"
-        className={({ isActive }) =>
-          cn(
-            "sidebar-nav-item text-white",
-            isActive ? "active" : ""
-          )
-        }
+        <a href="/patients">
+          <Users className="h-4 w-4 mr-2" />
+          {!collapsed && <span>Patients</span>}
+        </a>
+      </Button>
+
+      <Button
+        variant={isActive("/generate") ? "default" : "ghost"}
+        className={cn(
+          "justify-start",
+          collapsed && "justify-center"
+        )}
+        asChild
       >
-        <Shield className="h-4 w-4" />
-        <span>Healthcare API</span>
-      </NavLink>
-      <NavLink
-        to="/generate"
-        className={({ isActive }) =>
-          cn(
-            "sidebar-nav-item text-white",
-            isActive ? "active" : ""
-          )
-        }
+        <a href="/generate">
+          <FileText className="h-4 w-4 mr-2" />
+          {!collapsed && <span>Generate Notes</span>}
+        </a>
+      </Button>
+
+      <Button
+        variant={isActive("/history") ? "default" : "ghost"}
+        className={cn(
+          "justify-start",
+          collapsed && "justify-center"
+        )}
+        asChild
       >
-        <Database className="h-4 w-4" />
-        <span>Generate Data</span>
-      </NavLink>
-      <NavLink
-        to="/note-generation"
-        className={({ isActive }) =>
-          cn(
-            "sidebar-nav-item text-white",
-            isActive ? "active" : ""
-          )
-        }
+        <a href="/history">
+          <History className="h-4 w-4 mr-2" />
+          {!collapsed && <span>History</span>}
+        </a>
+      </Button>
+
+      <Button
+        variant={isActive("/fhir-browser") ? "default" : "ghost"}
+        className={cn(
+          "justify-start",
+          collapsed && "justify-center"
+        )}
+        asChild
       >
-        <FileText className="h-4 w-4" />
-        <span>Clinical Notes</span>
-      </NavLink>
-      <NavLink
-        to="/new-patient"
-        className={({ isActive }) =>
-          cn(
-            "sidebar-nav-item text-white",
-            isActive ? "active" : ""
-          )
-        }
+        <a href="/fhir-browser">
+          <FileJson className="h-4 w-4 mr-2" />
+          {!collapsed && <span>FHIR Browser</span>}
+        </a>
+      </Button>
+
+      <Button
+        variant={isActive("/healthcare-api") ? "default" : "ghost"}
+        className={cn(
+          "justify-start",
+          collapsed && "justify-center"
+        )}
+        asChild
       >
-        <FilePlus className="h-4 w-4" />
-        <span>New Patient</span>
-      </NavLink>
-      <NavLink
-        to="/history"
-        className={({ isActive }) =>
-          cn(
-            "sidebar-nav-item text-white",
-            isActive ? "active" : ""
-          )
-        }
+        <a href="/healthcare-api">
+          <CloudCog className="h-4 w-4 mr-2" />
+          {!collapsed && <span>Healthcare API</span>}
+        </a>
+      </Button>
+
+      <Button
+        variant={isActive("/database-seed") ? "default" : "ghost"}
+        className={cn(
+          "justify-start",
+          collapsed && "justify-center"
+        )}
+        asChild
       >
-        <Clock className="h-4 w-4" />
-        <span>History</span>
-      </NavLink>
-      {user && (
-        <NavLink
-          to="/settings"
-          className={({ isActive }) =>
-            cn(
-              "sidebar-nav-item text-white",
-              isActive ? "active" : ""
-            )
-          }
-        >
-          <Settings className="h-4 w-4" />
-          <span>Settings</span>
-        </NavLink>
-      )}
-    </nav>
+        <a href="/database-seed">
+          <Database className="h-4 w-4 mr-2" />
+          {!collapsed && <span>Data Generation</span>}
+        </a>
+      </Button>
+
+      <Button
+        variant={isActive("/settings") ? "default" : "ghost"}
+        className={cn(
+          "justify-start",
+          collapsed && "justify-center"
+        )}
+        asChild
+      >
+        <a href="/settings">
+          <Settings className="h-4 w-4 mr-2" />
+          {!collapsed && <span>Settings</span>}
+        </a>
+      </Button>
+    </div>
   );
 }

@@ -1,7 +1,7 @@
 
 import { TabularNoteViewer } from "@/components/TabularNoteViewer";
 import { BigQueryIntegration } from "@/components/BigQueryIntegration";
-import { FhirResourceViewer } from "@/components/FhirResourceViewer";
+import { FhirResourceExplorer } from "@/components/fhir/FhirResourceExplorer";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { TemplateView } from "@/components/patient/TemplateView";
 
@@ -29,27 +29,7 @@ export function DataViews({ viewMode, patientId }: DataViewsProps) {
   if (viewMode === 'fhir') {
     return (
       <div className="space-y-6">
-        <div className="grid md:grid-cols-2 gap-6">
-          <FhirResourceViewer 
-            resourceId={patientId} 
-            resourceType="Patient" 
-          />
-          
-          <FhirResourceViewer 
-            resourceId={patientId} 
-            resourceType="Condition" 
-          />
-          
-          <FhirResourceViewer 
-            resourceId={patientId} 
-            resourceType="MedicationStatement" 
-          />
-          
-          <FhirResourceViewer 
-            resourceId={patientId} 
-            resourceType="DiagnosticReport" 
-          />
-        </div>
+        <FhirResourceExplorer patientId={patientId} resourceType="Patient" />
       </div>
     );
   }
