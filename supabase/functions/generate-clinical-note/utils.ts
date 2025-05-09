@@ -29,6 +29,7 @@ export class OpenAIError extends Error {
 
 /**
  * Calculate age from date of birth
+ * @deprecated Use the calculateAge function from contextPreparationService.ts instead
  */
 export function calculateAge(dateOfBirth: string): number {
   const today = new Date();
