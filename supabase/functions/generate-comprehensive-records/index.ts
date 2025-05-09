@@ -28,7 +28,13 @@ serve(async (req: Request) => {
     );
 
     // Parse request body
-    const { patientIds, recordRichness = 10, dataSource = 'full' } = await req.json();
+    const { 
+      patientIds, 
+      recordRichness = 10, 
+      dataSource = 'full',
+      useRealWorldStats = true,
+      location = 'Massachusetts'
+    } = await req.json();
 
     if (!patientIds || !Array.isArray(patientIds) || patientIds.length === 0) {
       return new Response(
@@ -59,12 +65,14 @@ serve(async (req: Request) => {
         continue;
       }
 
-      // Generate enhanced patient records
+      // Generate enhanced patient records with real-world statistics consideration
       const enhancedData = await generateEnhancedRecords(
         supabaseClient, 
         patientData as PatientRecord, 
         recordRichness, 
-        dataSource
+        dataSource,
+        useRealWorldStats,
+        location
       );
       
       results.push({

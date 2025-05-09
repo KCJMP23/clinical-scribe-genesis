@@ -1,10 +1,17 @@
 
-import { PatientRecord, DataSource } from "../../types/patient.ts";
+import { PatientRecord, DataSource, RegionalHealthStatistics } from "../../types/patient.ts";
 
 /**
- * Generate realistic conditions for a patient
+ * Generate realistic conditions for a patient based on demographics and regional statistics
  */
-export async function generateConditions(supabase: any, patient: PatientRecord, count: number, dataSource: DataSource) {
+export async function generateConditions(
+  supabase: any, 
+  patient: PatientRecord, 
+  count: number, 
+  dataSource: DataSource,
+  useRealWorldStats = true,
+  healthStats?: RegionalHealthStatistics
+) {
   // Common conditions by age group and gender
   const conditionsByDemographic: Record<string, Record<string, string[]>> = {
     "M": {
@@ -32,6 +39,19 @@ export async function generateConditions(supabase: any, patient: PatientRecord, 
     "Depression": ["Anxiety", "Insomnia", "Chronic Pain", "Substance Abuse", "Hypothyroidism"]
   };
 
+  // Regional prevalence factor - used to adjust probability of certain conditions based on region
+  const regionalPrevalenceAdjustment: Record<string, number> = {
+    "Hypertension": healthStats?.hypertensionPrevalence ? healthStats.hypertensionPrevalence / 32.3 : 1,
+    "Type 2 Diabetes": healthStats?.diabetesPrevalence ? healthStats.diabetesPrevalence / 10.5 : 1,
+    "Obesity": healthStats?.obesityRate ? healthStats.obesityRate / 31.9 : 1,
+    "Coronary Artery Disease": healthStats?.heartDiseasePrevalence ? healthStats.heartDiseasePrevalence / 163.5 : 1,
+    "Cancer": healthStats?.cancerPrevalence ? healthStats.cancerPrevalence / 152.4 : 1,
+    "Skin Cancer": healthStats?.region === "West" || healthStats?.region === "South" ? 1.5 : 1,
+    "COPD": healthStats?.region === "South" ? 1.3 : 1,
+    "Asthma": healthStats?.region === "Northeast" ? 1.2 : 1,
+    "Vitamin D Deficiency": healthStats?.region === "Northeast" ? 1.4 : 1,
+  };
+  
   const patientDOB = new Date(patient.date_of_birth);
   const patientAge = Math.floor((new Date().getTime() - patientDOB.getTime()) / (365.25 * 24 * 60 * 60 * 1000));
   const gender = patient.gender === "M" ? "M" : "F";
@@ -59,10 +79,26 @@ export async function generateConditions(supabase: any, patient: PatientRecord, 
     return onsetDate.toISOString().split('T')[0];
   };
 
-  // Select primary conditions first
+  // Select primary conditions first, with regional statistics influence
   const selectedConditions = [];
   for (let i = 0; i < Math.min(count, potentialConditions.length); i++) {
-    if (Math.random() < 0.7) { // 70% chance to pick from age/gender appropriate list
+    if (useRealWorldStats && Math.random() < 0.85) { // 85% chance to use stats-influenced selection
+      // Sort conditions by regional prevalence and select
+      const sortedConditions = [...potentialConditions].sort((a, b) => {
+        const adjustmentA = regionalPrevalenceAdjustment[a] || 1;
+        const adjustmentB = regionalPrevalenceAdjustment[b] || 1;
+        return adjustmentB - adjustmentA; // Higher prevalence first
+      });
+      
+      // Select one of the top conditions, with some randomness
+      const topIndex = Math.floor(Math.random() * Math.min(3, sortedConditions.length));
+      const condition = sortedConditions[topIndex];
+      
+      if (!selectedConditions.includes(condition)) {
+        selectedConditions.push(condition);
+      }
+    } else {
+      // Random selection as fallback
       const condition = potentialConditions[Math.floor(Math.random() * potentialConditions.length)];
       if (!selectedConditions.includes(condition)) {
         selectedConditions.push(condition);
@@ -77,6 +113,16 @@ export async function generateConditions(supabase: any, patient: PatientRecord, 
     for (const condition of selectedConditions) {
       if (comorbidities[condition] && Math.random() < 0.8) { // 80% chance to add comorbidity if available
         const possibleComorbidities = comorbidities[condition];
+        
+        // Apply regional influence to comorbidity selection if using real-world stats
+        if (useRealWorldStats) {
+          possibleComorbidities.sort((a, b) => {
+            const adjustmentA = regionalPrevalenceAdjustment[a] || 1;
+            const adjustmentB = regionalPrevalenceAdjustment[b] || 1;
+            return adjustmentB - adjustmentA; // Higher prevalence first
+          });
+        }
+        
         const comorbidity = possibleComorbidities[Math.floor(Math.random() * possibleComorbidities.length)];
         if (!selectedConditions.includes(comorbidity)) {
           selectedConditions.push(comorbidity);
@@ -93,7 +139,18 @@ export async function generateConditions(supabase: any, patient: PatientRecord, 
         "Hypertension", "Hyperlipidemia", "Obesity", "GERD", "Allergic Rhinitis",
         "Insomnia", "Anxiety", "Depression", "Vitamin D Deficiency", "Migraine"
       ];
-      const randomCondition = commonConditions[Math.floor(Math.random() * commonConditions.length)];
+      
+      // If using real-world stats, sort by regional prevalence
+      if (useRealWorldStats) {
+        commonConditions.sort((a, b) => {
+          const adjustmentA = regionalPrevalenceAdjustment[a] || 1;
+          const adjustmentB = regionalPrevalenceAdjustment[b] || 1;
+          return adjustmentB - adjustmentA; // Higher prevalence first
+        });
+      }
+      
+      const randomIndex = Math.floor(Math.random() * Math.min(5, commonConditions.length));
+      const randomCondition = commonConditions[randomIndex];
       if (!selectedConditions.includes(randomCondition)) {
         selectedConditions.push(randomCondition);
       }
@@ -102,6 +159,26 @@ export async function generateConditions(supabase: any, patient: PatientRecord, 
     // Break if we've tried too many times (avoid infinite loop)
     if (selectedConditions.length >= count) break;
   }
+
+  // Add region-specific conditions if using real-world stats
+  if (useRealWorldStats && healthStats?.region) {
+    const regionSpecificConditions: Record<string, string[]> = {
+      "South": ["Heat Exhaustion", "Skin Cancer", "Tick-borne Illness"],
+      "West": ["Valley Fever", "Skin Cancer", "Altitude Sickness"],
+      "Northeast": ["Seasonal Affective Disorder", "Lyme Disease", "Vitamin D Deficiency"],
+      "Midwest": ["Histoplasmosis", "Seasonal Allergies", "Radon Exposure"]
+    };
+    
+    const specificConditions = regionSpecificConditions[healthStats.region];
+    if (specificConditions && Math.random() < 0.3) { // 30% chance to add a region-specific condition
+      const specificCondition = specificConditions[Math.floor(Math.random() * specificConditions.length)];
+      if (!selectedConditions.includes(specificCondition) && selectedConditions.length < count) {
+        selectedConditions.push(specificCondition);
+      }
+    }
+  }
+
+  console.log(`Selected conditions for patient: ${selectedConditions.join(", ")}`);
 
   // Store conditions in database
   for (const conditionName of selectedConditions) {

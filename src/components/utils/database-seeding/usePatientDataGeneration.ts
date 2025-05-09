@@ -14,6 +14,8 @@ interface PatientGenerationOptions {
   patientCount: number;
   recordRichness: number;
   dataSource: DataSource;
+  location?: string;
+  useRealWorldStats?: boolean;
 }
 
 export function usePatientDataGeneration() {
@@ -24,7 +26,9 @@ export function usePatientDataGeneration() {
   const generatePatientData = async ({
     patientCount,
     recordRichness,
-    dataSource
+    dataSource,
+    location = "Massachusetts",
+    useRealWorldStats = true
   }: PatientGenerationOptions) => {
     if (patientCount < 1 || patientCount > 20) {
       toast({
@@ -44,7 +48,9 @@ export function usePatientDataGeneration() {
         body: { 
           patientCount, 
           notesPerPatient: 1, // Start with just 1 note per patient
-          dataSource
+          dataSource,
+          location,
+          useRealWorldStats
         }
       });
 
@@ -64,7 +70,9 @@ export function usePatientDataGeneration() {
         body: { 
           patientIds,
           recordRichness: recordRichness,
-          dataSource
+          dataSource,
+          useRealWorldStats,
+          location
         }
       });
 

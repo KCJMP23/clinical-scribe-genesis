@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-// Expanded subtab types to match Epic-style chart review
+// Define the SubTabType as a string type
 export type SubTabType = string;
 
 interface SubTabBarProps {

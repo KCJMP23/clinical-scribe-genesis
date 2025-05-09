@@ -19,3 +19,12 @@ export type EnhancedData = {
   imaging: number;
   notes: number;
 };
+
+export type RegionalHealthStatistics = {
+  heartDiseasePrevalence: number;
+  cancerPrevalence: number;
+  diabetesPrevalence: number;
+  hypertensionPrevalence: number;
+  obesityRate: number;
+  region?: string;
+};
