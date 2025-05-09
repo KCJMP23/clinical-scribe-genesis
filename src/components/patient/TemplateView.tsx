@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-import { getTemplateById, renderTemplate, TemplateContext, NoteTemplate } from "@/services/NoteTemplateService";
+import { getTemplateById, renderTemplate, TemplateContext, NoteTemplate, getDefaultTemplates } from "@/services/NoteTemplateService";
 import { TemplateSelector } from "./template/TemplateSelector";
 import { NotePreview } from "./template/NotePreview";
 import { EmptyNoteState } from "./template/EmptyNoteState";

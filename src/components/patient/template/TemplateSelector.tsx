@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { getTemplates, NoteTemplate } from "@/services/NoteTemplateService";
+import { getDefaultTemplates, NoteTemplate } from "@/services/NoteTemplateService";
 
 interface TemplateSelectorProps {
   onTemplateSelect: (template: NoteTemplate | null) => void;
@@ -11,7 +11,7 @@ interface TemplateSelectorProps {
 }
 
 export function TemplateSelector({ onTemplateSelect, selectedTemplate }: TemplateSelectorProps) {
-  const templates = getTemplates();
+  const templates = getDefaultTemplates();
   
   const handleTemplateChange = (templateId: string) => {
     const template = templates.find(t => t.id === templateId) || null;

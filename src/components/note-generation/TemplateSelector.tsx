@@ -4,7 +4,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { getTemplates, getTemplateById, NoteTemplate } from "@/services/NoteTemplateService";
+import { getDefaultTemplates, getTemplateById, NoteTemplate } from "@/services/NoteTemplateService";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 
 interface TemplateSelectorProps {
@@ -14,10 +14,10 @@ interface TemplateSelectorProps {
 
 export function TemplateSelector({ onSelectTemplate, className }: TemplateSelectorProps) {
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>("");
-  const templates = getTemplates();
+  const templates = getDefaultTemplates();
   
   const handleSelectTemplate = () => {
-    const template = getTemplateById(selectedTemplateId);
+    const template = templates.find(t => t.id === selectedTemplateId);
     if (template) {
       onSelectTemplate(template);
     }
@@ -62,7 +62,7 @@ export function TemplateSelector({ onSelectTemplate, className }: TemplateSelect
                       <AccordionTrigger className="text-xs">View template structure</AccordionTrigger>
                       <AccordionContent>
                         <pre className="whitespace-pre-wrap text-xs overflow-auto max-h-56">
-                          {getTemplateById(selectedTemplateId)?.template}
+                          {templates.find(t => t.id === selectedTemplateId)?.template}
                         </pre>
                       </AccordionContent>
                     </AccordionItem>
