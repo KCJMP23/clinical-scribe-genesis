@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/select";
 import { UserPlus } from "lucide-react";
 
-interface ShareUserFormProps {
+export interface ShareUserFormProps {
   onShare: (email: string, permission: string) => Promise<void>;
   isSubmitting: boolean;
 }

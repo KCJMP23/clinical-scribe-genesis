@@ -2,7 +2,7 @@
 import React from 'react';
 import { Button } from "@/components/ui/button";
 
-interface ShareDialogFooterProps {
+export interface ShareDialogFooterProps {
   onClose: () => void;
 }
 

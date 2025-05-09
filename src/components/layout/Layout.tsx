@@ -1,7 +1,7 @@
 
 import React from "react";
 import { Header } from "@/components/layout/Header";
-import { Sidebar } from "@/components/layout/Sidebar";
+import { AppSidebar as Sidebar } from "@/components/layout/Sidebar";
 
 interface LayoutProps {
   children: React.ReactNode;

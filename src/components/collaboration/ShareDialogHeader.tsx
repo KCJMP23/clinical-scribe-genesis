@@ -3,7 +3,7 @@ import React from 'react';
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Share2 } from "lucide-react";
 
-interface ShareDialogHeaderProps {
+export interface ShareDialogHeaderProps {
   jobTitle: string;
 }
 

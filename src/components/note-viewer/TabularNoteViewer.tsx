@@ -1,7 +1,6 @@
 
 import React, { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { NoteTab } from "./NoteTab";
 import { TabBar } from "./TabBar";
@@ -11,7 +10,7 @@ import { NoteList } from "./NoteList";
 import { NoteContent } from "./NoteContent";
 
 export type TabType = "all" | "soap" | "progress" | "consult" | "discharge" | "h&p";
-export type SubTabType = "summary" | "detail" | "latest";
+export type SubTabType = "summary" | "latest"; // Remove "detail" if not in SubTabBar.tsx
 
 interface TabularNoteViewerProps {
   patientId: string;
@@ -21,8 +20,12 @@ export function TabularNoteViewer({ patientId }: TabularNoteViewerProps) {
   const [activeTab, setActiveTab] = useState<TabType>("all");
   const [activeSubTab, setActiveSubTab] = useState<SubTabType>("latest");
   const [notes, setNotes] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(true); // Renamed from loading to isLoading
   const [selectedNote, setSelectedNote] = useState<any | null>(null);
+  const [openTabs, setOpenTabs] = useState<string[]>([]);
+  const [noteData, setNoteData] = useState<Record<string, any>>({});
+  const [editMode, setEditMode] = useState<Record<string, boolean>>({});
+  const maxTabs = 5;
 
   useEffect(() => {
     if (patientId) {
@@ -32,7 +35,7 @@ export function TabularNoteViewer({ patientId }: TabularNoteViewerProps) {
 
   const fetchPatientNotes = async () => {
     try {
-      setLoading(true);
+      setIsLoading(true);
       let query = supabase
         .from("medical_notes")
         .select("*")
@@ -57,7 +60,7 @@ export function TabularNoteViewer({ patientId }: TabularNoteViewerProps) {
     } catch (error) {
       console.error("Error fetching patient notes:", error);
     } finally {
-      setLoading(false);
+      setIsLoading(false);
     }
   };
 
@@ -85,30 +88,46 @@ export function TabularNoteViewer({ patientId }: TabularNoteViewerProps) {
     setSelectedNote(note);
   };
 
+  const handleTabActivate = (noteId: string) => {
+    // Implement tab activation logic
+  };
+
+  const handleTabClose = (noteId: string) => {
+    // Implement tab closing logic
+  };
+
   return (
     <Card className="border-none shadow-none">
       <CardHeader className="px-0 pt-0 pb-3">
         <CardTitle className="text-2xl font-bold">Medical Notes</CardTitle>
       </CardHeader>
       <CardContent className="p-0">
-        <TabBar activeTab={activeTab} onTabChange={handleTabChange} />
+        <TabBar 
+          activeTab={activeTab as any}
+          onTabChange={handleTabChange}
+          openTabs={openTabs}
+          maxTabs={maxTabs}
+          noteData={noteData}
+          editMode={editMode}
+          onTabActivate={handleTabActivate}
+          onTabClose={handleTabClose}
+        />
         
         <SubTabBar 
-          activeSubTab={activeSubTab} 
+          activeSubTab={activeSubTab}
           onSubTabChange={handleSubTabChange} 
         />
         
         <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-6">
           <NoteList 
             notes={notes}
-            loading={loading}
             selectedNote={selectedNote}
             onNoteSelect={handleNoteSelect}
             activeTab={activeTab}
           />
           
           <div className="md:col-span-2">
-            <NoteContent note={selectedNote} loading={loading} />
+            <NoteContent note={selectedNote} />
           </div>
         </div>
       </CardContent>

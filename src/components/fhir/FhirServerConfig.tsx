@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { 
   Card, 
@@ -24,7 +23,20 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { fhirService } from '@/services/FhirService';
-import type { FhirServerConfig as FhirServerConfigType } from '@/services/FhirService';
+
+// Make sure the FhirServerConfig type aligns with usage
+export type FhirServerConfigType = {
+  id?: string;
+  name: string;
+  baseUrl: string;
+  authType: 'none' | 'basic' | 'token' | 'oauth2';
+  username?: string;
+  password?: string;
+  token?: string;
+  clientId?: string;
+  clientSecret?: string;
+  scope?: string;
+};
 
 const serverConfigSchema = z.object({
   name: z.string().min(1, { message: 'Server name is required' }),
@@ -103,10 +115,19 @@ export function FhirServerConfig({
   const onSubmit = async (values: ServerConfigFormValues) => {
     setIsConnecting(true);
     try {
+      // Ensure baseUrl is treated as required
       const config: FhirServerConfigType = {
-        ...values,
-        name: values.name // Ensure name is not undefined
+        name: values.name,
+        baseUrl: values.baseUrl, // This is required by the FhirServerConfigType
+        authType: values.authType,
+        username: values.username,
+        password: values.password,
+        token: values.token,
+        clientId: values.clientId,
+        clientSecret: values.clientSecret,
+        scope: values.scope
       };
+      
       const connected = fhirService.connectToServer(config);
       setIsConnected(connected);
       

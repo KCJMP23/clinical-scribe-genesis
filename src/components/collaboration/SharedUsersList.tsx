@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Trash2 } from "lucide-react";
 import { SharedJobUser } from '@/types/shared_jobs';
 
-interface SharedUsersListProps {
+export interface SharedUsersListProps {
   users: SharedJobUser[];
   onRemoveUser: (userId: string) => void;
 }

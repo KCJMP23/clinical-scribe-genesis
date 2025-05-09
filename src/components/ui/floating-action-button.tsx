@@ -34,8 +34,11 @@ const fabVariants = cva(
   }
 );
 
+// Rename HTMLButtonElement 'color' attribute to avoid conflict
+type FabPropsWithoutHTMLColor = Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'color'>;
+
 export interface FloatingActionButtonProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement>,
+  extends FabPropsWithoutHTMLColor,
     VariantProps<typeof fabVariants> {
   asChild?: boolean;
   icon?: React.ReactNode;

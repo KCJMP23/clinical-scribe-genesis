@@ -36,8 +36,11 @@ const actionButtonVariants = cva(
   }
 );
 
+// Rename HTMLButtonElement 'color' attribute to avoid conflict
+type ActionButtonPropsWithoutHTMLColor = Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'color'>;
+
 export interface ActionButtonProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement>,
+  extends ActionButtonPropsWithoutHTMLColor,
     VariantProps<typeof actionButtonVariants> {
   asChild?: boolean;
   isLoading?: boolean;
