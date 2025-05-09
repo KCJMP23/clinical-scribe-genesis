@@ -1,6 +1,7 @@
 
 import { AlertTriangle } from "lucide-react";
 import { NoteTab } from "./NoteTab";
+import { TabType } from "@/hooks/useNoteViewer";
 
 export interface TabBarProps {
   openTabs: string[];
@@ -14,8 +15,8 @@ export interface TabBarProps {
   editMode: Record<string, boolean>;
   onTabActivate: (noteId: string) => void;
   onTabClose: (noteId: string) => void;
-  // Add the missing property
-  onTabChange?: (tab: any) => void;
+  // Add the specific type for onTabChange
+  onTabChange?: (tab: TabType) => void;
 }
 
 export function TabBar({
@@ -26,7 +27,7 @@ export function TabBar({
   editMode,
   onTabActivate,
   onTabClose,
-  onTabChange  // Include the new prop
+  onTabChange
 }: TabBarProps) {
   return (
     <div className="bg-muted/30 border-b px-1">

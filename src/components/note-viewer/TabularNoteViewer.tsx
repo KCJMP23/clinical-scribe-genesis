@@ -5,6 +5,7 @@ import { TabBar } from "./TabBar";
 import { NoteTabContent } from "./NoteTabContent";
 import { NoteList } from "./NoteList";
 import { useNoteViewer } from "@/hooks/useNoteViewer";
+import { NoteViewerGrid } from "./NoteViewerGrid";
 
 interface TabularNoteViewerProps {
   patientId: string;
@@ -49,29 +50,22 @@ export function TabularNoteViewer({ patientId }: TabularNoteViewerProps) {
           onTabClose={handleTabClose}
         />
         
-        <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-6">
-          <NoteList 
-            notes={notes}
-            openTabs={openTabs}
-            activeTab={selectedNote?.id || null}
-            onNoteSelect={handleNoteSelect}
-          />
-          
-          <div className="md:col-span-2">
-            <NoteTabContent
-              note={selectedNote}
-              isEditing={editMode[selectedNote?.id || ''] || false}
-              editedContent={editedContent}
-              isSaving={isSaving}
-              activeSubTab={activeSubTab}
-              onContentChange={handleContentChange}
-              onToggleEdit={handleToggleEdit}
-              onSave={handleSave}
-              onTabChange={handleSubTabChange}
-              onExtractEntities={handleExtractEntities}
-            />
-          </div>
-        </div>
+        <NoteViewerGrid
+          notes={notes}
+          openTabs={openTabs}
+          activeTab={selectedNote?.id || null}
+          onNoteSelect={handleNoteSelect}
+          selectedNote={selectedNote}
+          isEditing={editMode[selectedNote?.id || ''] || false}
+          editedContent={editedContent}
+          isSaving={isSaving}
+          activeSubTab={activeSubTab}
+          onContentChange={handleContentChange}
+          onToggleEdit={handleToggleEdit}
+          onSave={handleSave}
+          onTabChange={handleSubTabChange}
+          onExtractEntities={handleExtractEntities}
+        />
       </CardContent>
     </Card>
   );
