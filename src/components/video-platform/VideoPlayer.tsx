@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { 
-  ClosedCaption, 
+  Captions, 
   PlaySquare, 
   ThumbsUp, 
   MessageSquare,
@@ -159,7 +159,7 @@ export function VideoPlayer({ videoId }: VideoPlayerProps) {
                 size="sm"
                 onClick={toggleCaptions}
               >
-                <ClosedCaption className="mr-1 h-4 w-4" />
+                <Captions className="mr-1 h-4 w-4" />
                 {captionsEnabled ? "CC On" : "CC Off"}
               </Button>
             )}
