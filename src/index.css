@@ -1,3 +1,4 @@
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -105,6 +106,33 @@
   
   .sidebar-nav-item:not(.active) {
     @apply hover:bg-white/10 hover:text-white;
+  }
+  
+  /* Page container styling */
+  .page-container {
+    @apply px-4 py-6 md:py-8;
+  }
+  
+  .page-header {
+    @apply mb-6;
+  }
+  
+  .page-title {
+    @apply text-2xl font-bold tracking-tight;
+  }
+  
+  .page-description {
+    @apply text-muted-foreground mt-1;
+  }
+  
+  /* Content section styling */
+  .content-section {
+    @apply space-y-6;
+  }
+  
+  /* Card styling for consistency */
+  .content-card {
+    @apply bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-sm p-4 md:p-6;
   }
 }
 

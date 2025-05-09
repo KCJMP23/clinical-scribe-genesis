@@ -60,8 +60,10 @@ export default function DatabaseSeed() {
 
   return (
     <Layout>
-      <div className="container py-8">
-        <h1 className="text-2xl font-bold mb-6">Patient Record Generator</h1>
+      <div className="page-container">
+        <div className="page-header">
+          <h1 className="page-title">Patient Record Generator</h1>
+        </div>
         
         <Alert className="mb-6 bg-blue-50 border-blue-200 text-blue-800">
           <Info className="h-5 w-5" />

@@ -43,11 +43,11 @@ const History = () => {
 
   return (
     <Layout>
-      <div className="container py-6 space-y-6">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 md:gap-0">
+      <div className="page-container">
+        <div className="page-header flex flex-col md:flex-row md:items-center justify-between gap-4 md:gap-0">
           <div>
-            <h1 className="text-2xl font-bold">Generation History</h1>
-            <p className="text-muted-foreground">View and manage your previous generation jobs</p>
+            <h1 className="page-title">Generation History</h1>
+            <p className="page-description">View and manage your previous generation jobs</p>
           </div>
           <Button onClick={() => navigate('/generate')}>
             <Plus className="mr-2 h-4 w-4" />

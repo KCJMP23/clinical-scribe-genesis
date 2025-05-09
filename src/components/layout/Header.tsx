@@ -68,50 +68,33 @@ export function Header() {
 
   return (
     <header className="border-b bg-background/80 backdrop-blur-md sticky top-0 z-10">
-      <div className="flex h-14 sm:h-16 items-center px-3 sm:px-4 md:px-6">
-        {isMobile && <SidebarTrigger />}
-        
-        <div className="ml-auto mr-auto w-full max-w-md">
-          <Button 
-            variant="outline" 
-            className="w-full justify-between text-muted-foreground text-sm px-3 h-9"
-            onClick={() => setOpen(true)}
-          >
-            <div className="flex items-center gap-2">
-              <Search size={16} />
-              <span>Search patients...</span>
-            </div>
-            <kbd className="hidden sm:inline-flex h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground">
-              <span className="text-xs">⌘</span>K
-            </kbd>
-          </Button>
-          
-          <CommandDialog open={open} onOpenChange={setOpen}>
-            <CommandInput 
-              placeholder="Search patients by name or MRN..." 
-              onValueChange={handleSearch}
-            />
-            <CommandList>
-              <CommandEmpty>No patients found.</CommandEmpty>
-              <CommandGroup heading="Patients">
-                {searchResults.map((patient) => (
-                  <CommandItem
-                    key={patient.id}
-                    onSelect={() => handleSelectPatient(patient.id)}
-                  >
-                    <UserCircle className="mr-2 h-4 w-4" />
-                    <span>{patient.first_name} {patient.last_name}</span>
-                    <span className="ml-2 text-xs text-muted-foreground">
-                      {patient.mrn}
-                    </span>
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            </CommandList>
-          </CommandDialog>
+      <div className="flex h-14 sm:h-16 items-center px-4">
+        {/* Left section with mobile sidebar trigger */}
+        <div className="flex-shrink-0">
+          {isMobile && <SidebarTrigger />}
         </div>
         
-        <div className="ml-auto">
+        {/* Center section with search */}
+        <div className="flex-1 flex justify-center px-4">
+          <div className="w-full max-w-md">
+            <Button 
+              variant="outline" 
+              className="w-full justify-between text-muted-foreground text-sm px-3 h-9"
+              onClick={() => setOpen(true)}
+            >
+              <div className="flex items-center gap-2">
+                <Search size={16} />
+                <span>Search patients...</span>
+              </div>
+              <kbd className="hidden sm:inline-flex h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground">
+                <span className="text-xs">⌘</span>K
+              </kbd>
+            </Button>
+          </div>
+        </div>
+        
+        {/* Right section with actions */}
+        <div className="flex-shrink-0">
           <TooltipProvider>
             <Tooltip>
               <TooltipTrigger asChild>
@@ -126,6 +109,31 @@ export function Header() {
           </TooltipProvider>
         </div>
       </div>
+      
+      {/* Search dialog */}
+      <CommandDialog open={open} onOpenChange={setOpen}>
+        <CommandInput 
+          placeholder="Search patients by name or MRN..." 
+          onValueChange={handleSearch}
+        />
+        <CommandList>
+          <CommandEmpty>No patients found.</CommandEmpty>
+          <CommandGroup heading="Patients">
+            {searchResults.map((patient) => (
+              <CommandItem
+                key={patient.id}
+                onSelect={() => handleSelectPatient(patient.id)}
+              >
+                <UserCircle className="mr-2 h-4 w-4" />
+                <span>{patient.first_name} {patient.last_name}</span>
+                <span className="ml-2 text-xs text-muted-foreground">
+                  {patient.mrn}
+                </span>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        </CommandList>
+      </CommandDialog>
     </header>
   );
 }

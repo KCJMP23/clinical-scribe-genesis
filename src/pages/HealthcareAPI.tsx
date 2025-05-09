@@ -10,10 +10,10 @@ import { HL7Manager } from "@/components/healthcare/HL7Manager";
 export default function HealthcareAPI() {
   return (
     <Layout>
-      <div className="container py-6">
-        <div className="flex flex-col space-y-2 mb-6">
-          <h1 className="text-3xl font-bold tracking-tight">Google Healthcare API</h1>
-          <p className="text-muted-foreground">
+      <div className="page-container">
+        <div className="page-header">
+          <h1 className="page-title">Google Healthcare API</h1>
+          <p className="page-description">
             Access healthcare data with industry-standard protocols and formats
           </p>
         </div>
