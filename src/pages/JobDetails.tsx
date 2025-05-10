@@ -10,10 +10,11 @@ import { JobProgressCard } from "@/components/jobs/JobProgressCard";
 import { JobDetailsTabs } from "@/components/jobs/JobDetailsTabs";
 import { JobDetailsLoading } from "@/components/jobs/JobDetailsLoading";
 import { JobNotFound } from "@/components/jobs/JobNotFound";
+import { Job } from "@/components/jobs/types";
 
 const JobDetails = () => {
   const { jobId } = useParams<{ jobId: string }>();
-  const [job, setJob] = useState<any>(null);
+  const [job, setJob] = useState<Job | null>(null);
   const [loading, setLoading] = useState(true);
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
   const { user } = useAuth();
