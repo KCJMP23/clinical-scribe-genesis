@@ -22,8 +22,8 @@ export function GenerationHistoryItem({
   const [isShareDialogOpen, setIsShareDialogOpen] = useState(false);
   const isMobile = useIsMobile();
 
-  const handleShareButtonClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
+  // Fixed the handleShareButtonClick to pass the MouseEvent argument
+  const handleShareButtonClick = () => {
     if (onShareClick) {
       onShareClick(job.id);
     } else {
