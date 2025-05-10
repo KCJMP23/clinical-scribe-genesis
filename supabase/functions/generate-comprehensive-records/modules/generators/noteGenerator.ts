@@ -4,12 +4,12 @@ import {
   medicalAbbreviations,
   historyAbbreviations,
   soapAbbreviations
-} from "../../../../../src/utils/medical/abbreviations.ts";
+} from "./abbreviations.ts";
 
 /**
  * Generate clinical notes for a patient
  */
-export async function generateNotes(supabase: any, patient: PatientRecord, count: number, dataSource: DataSource) {
+export async function generateNotes(supabase: any, patient: PatientRecord, count: number, dataSource: DataSource, location: string = "") {
   // First, fetch patient's conditions and medications to reference in notes
   const { data: conditions, error: conditionsError } = await supabase
     .from("conditions")
