@@ -176,10 +176,6 @@ export function useAdvancedSearch({
     }
   };
   
-  const formatDate = (date: Date, formatStr: string) => {
-    return format(date, formatStr);
-  };
-  
   return {
     // State
     isFilterOpen,
@@ -190,13 +186,19 @@ export function useAdvancedSearch({
     setShowSaveDialog,
     genderFilter,
     ageRange,
+    setAgeRange, // Added missing setter
     mrnFilter,
+    setMrnFilter, // Added missing setter
     conditionFilter,
+    setConditionFilter, // Added missing setter
     noteTypeFilter,
     noteDateRange,
+    setNoteDateRange, // Added missing setter
     noteAuthorFilter,
+    setNoteAuthorFilter, // Added missing setter
     jobStatusFilter,
     jobDateRange,
+    setJobDateRange, // Added missing setter
     
     // Actions
     handleSearch,
@@ -204,7 +206,6 @@ export function useAdvancedSearch({
     handleToggleGender,
     handleToggleNoteType,
     handleToggleJobStatus,
-    handleLoadFilter,
-    formatDate
+    handleLoadFilter
   };
 }
