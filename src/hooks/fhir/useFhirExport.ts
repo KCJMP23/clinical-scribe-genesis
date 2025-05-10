@@ -3,7 +3,8 @@ import { useState } from "react";
 import { FhirService, FhirExportOptions as FhirExportOptionsType } from "@/services/FhirService";
 import { Bundle } from "fhir/r4";
 import { FhirMapper } from "@/utils/fhir/FhirMapper";
-import { supabase } from "@/integrations/supabase/client";
+import { fetchPatientData, fetchPatientResources } from "@/utils/fhir/fetchPatientData";
+import { downloadFhirBundle } from "@/utils/fhir/exportUtils";
 
 export const useFhirExport = (
   patientId?: string,
@@ -28,6 +29,28 @@ export const useFhirExport = (
     setOptions(prev => ({ ...prev, [option]: value }));
   };
 
+  const buildPatientBundle = async () => {
+    if (!patientId) {
+      throw new Error("Cannot export: Missing patient ID");
+    }
+
+    // Fetch patient data
+    const patient = await fetchPatientData(patientId);
+    
+    // Fetch related resources based on options
+    const resources = await fetchPatientResources(patientId, options);
+
+    // Create FHIR bundle
+    return FhirMapper.createPatientBundle(
+      patient,
+      resources.conditions,
+      resources.medications,
+      resources.labs,
+      resources.imaging,
+      resources.notes
+    );
+  };
+
   const handleExport = async () => {
     if (!patientId || !fhirService || !fhirService.isConnected()) {
       setExportStatus('error');
@@ -40,76 +63,8 @@ export const useFhirExport = (
       setExportStatus('idle');
       setExportMessage("");
 
-      // Fetch patient data
-      const { data: patient, error: patientError } = await supabase
-        .from('patients')
-        .select('*')
-        .eq('id', patientId)
-        .single();
-
-      if (patientError) throw new Error(`Failed to fetch patient: ${patientError.message}`);
-
-      // Fetch related data based on options
-      let conditions: any[] = [];
-      let medications: any[] = [];
-      let labs: any[] = [];
-      let imaging: any[] = [];
-      let notes: any[] = [];
-
-      if (options.includeConditions) {
-        const { data, error } = await supabase
-          .from('conditions')
-          .select('*')
-          .eq('patient_id', patientId);
-        
-        if (!error) conditions = data || [];
-      }
-
-      if (options.includeMedications) {
-        const { data, error } = await supabase
-          .from('medications')
-          .select('*')
-          .eq('patient_id', patientId);
-        
-        if (!error) medications = data || [];
-      }
-
-      if (options.includeLabs) {
-        const { data, error } = await supabase
-          .from('labs')
-          .select('*')
-          .eq('patient_id', patientId);
-        
-        if (!error) labs = data || [];
-      }
-
-      if (options.includeImaging) {
-        const { data, error } = await supabase
-          .from('imaging')
-          .select('*')
-          .eq('patient_id', patientId);
-        
-        if (!error) imaging = data || [];
-      }
-
-      if (options.includeNotes) {
-        const { data, error } = await supabase
-          .from('medical_notes')
-          .select('*')
-          .eq('patient_id', patientId);
-        
-        if (!error) notes = data || [];
-      }
-
-      // Create FHIR bundle
-      const bundle = FhirMapper.createPatientBundle(
-        patient,
-        conditions,
-        medications,
-        labs,
-        imaging,
-        notes
-      );
+      // Build the FHIR bundle
+      const bundle = await buildPatientBundle();
 
       // Export to FHIR server
       const result = await fhirService.exportBundle(bundle);
@@ -134,99 +89,25 @@ export const useFhirExport = (
   };
 
   const handleDownload = async () => {
-    if (!patientId) {
-      setExportStatus('error');
-      setExportMessage("Cannot download: Missing patient ID");
-      return;
-    }
-
     try {
       setIsDownloading(true);
       setExportStatus('idle');
       
-      // Fetch patient data
-      const { data: patient, error: patientError } = await supabase
-        .from('patients')
-        .select('*')
-        .eq('id', patientId)
-        .single();
-
-      if (patientError) throw new Error(`Failed to fetch patient: ${patientError.message}`);
-
-      // Fetch related data based on options (reusing same code)
-      let conditions: any[] = [];
-      let medications: any[] = [];
-      let labs: any[] = [];
-      let imaging: any[] = [];
-      let notes: any[] = [];
-
-      if (options.includeConditions) {
-        const { data, error } = await supabase
-          .from('conditions')
-          .select('*')
-          .eq('patient_id', patientId);
-        
-        if (!error) conditions = data || [];
-      }
-
-      if (options.includeMedications) {
-        const { data, error } = await supabase
-          .from('medications')
-          .select('*')
-          .eq('patient_id', patientId);
-        
-        if (!error) medications = data || [];
-      }
-
-      if (options.includeLabs) {
-        const { data, error } = await supabase
-          .from('labs')
-          .select('*')
-          .eq('patient_id', patientId);
-        
-        if (!error) labs = data || [];
-      }
-
-      if (options.includeImaging) {
-        const { data, error } = await supabase
-          .from('imaging')
-          .select('*')
-          .eq('patient_id', patientId);
-        
-        if (!error) imaging = data || [];
-      }
-
-      if (options.includeNotes) {
-        const { data, error } = await supabase
-          .from('medical_notes')
-          .select('*')
-          .eq('patient_id', patientId);
-        
-        if (!error) notes = data || [];
-      }
-
-      // Create FHIR bundle
-      const bundle = FhirMapper.createPatientBundle(
-        patient,
-        conditions,
-        medications,
-        labs,
-        imaging,
-        notes
-      );
+      // Build the FHIR bundle
+      const bundle = await buildPatientBundle();
 
       // Download bundle as file
       if (fhirService) {
         fhirService.downloadBundle(
           bundle, 
           options.format, 
-          `patient-${patient.id}-fhir-export`
+          `patient-${patientId}-fhir-export`
         );
         setExportStatus('success');
         setExportMessage("FHIR bundle downloaded successfully");
       } else {
         // Fallback if fhirService is not available
-        downloadFhirBundle(bundle, options.format);
+        downloadFhirBundle(bundle, options.format, `patient-${patientId}-fhir-export`);
         setExportStatus('success');
         setExportMessage("FHIR bundle downloaded successfully");
       }
@@ -237,23 +118,6 @@ export const useFhirExport = (
     } finally {
       setIsDownloading(false);
     }
-  };
-
-  // Fallback download function if fhirService is not available
-  const downloadFhirBundle = (bundle: Bundle, format: 'json' | 'xml' = 'json') => {
-    const fileName = `fhir-export-${new Date().toISOString().split('T')[0]}.${format === 'json' ? 'json' : 'xml'}`;
-    const contentType = format === 'json' ? 'application/fhir+json' : 'application/fhir+xml';
-    const content = format === 'json' 
-      ? JSON.stringify(bundle, null, 2)
-      : '<Bundle xmlns="http://hl7.org/fhir"><!-- XML conversion not implemented --></Bundle>';
-    
-    const blob = new Blob([content], { type: contentType });
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
   };
 
   return {
