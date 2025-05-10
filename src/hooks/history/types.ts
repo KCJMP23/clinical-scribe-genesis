@@ -1,6 +1,6 @@
 
 import { AdvancedFilter } from "@/types/collaboration";
-import { GenerationJob } from "@/components/history/GenerationHistoryItem";
+import { GenerationJob } from "@/components/history/types";
 
 export interface UseHistoryJobsFilterReturn {
   filteredJobs: GenerationJob[];

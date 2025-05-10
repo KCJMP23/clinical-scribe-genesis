@@ -6,9 +6,10 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Search, FilterX } from "lucide-react";
 import { AdvancedSearch } from "@/components/search/AdvancedSearch";
-import { GenerationHistoryItem, GenerationJob } from "./GenerationHistoryItem";
+import { GenerationHistoryItem } from "./GenerationHistoryItem";
 import { AdvancedFilter } from "@/types/collaboration";
 import { useNavigate } from "react-router-dom";
+import { GenerationJob } from "./types";
 
 interface MyJobsTabProps {
   filteredJobs: GenerationJob[];

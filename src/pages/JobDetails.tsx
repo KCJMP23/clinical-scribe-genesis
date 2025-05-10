@@ -14,6 +14,7 @@ import { PatientList } from "@/components/patients/PatientList";
 import { JobConfiguration } from "@/components/jobs/JobConfiguration";
 import { JobLogs } from "@/components/jobs/JobLogs";
 import { ArrowLeft, Share2, AlertTriangle, CheckCircle, Clock, Loader2 } from "lucide-react";
+import { JobStatusBadge } from "@/components/history/JobStatusBadge"; // Import the new component
 
 const JobDetails = () => {
   const { jobId } = useParams<{ jobId: string }>();

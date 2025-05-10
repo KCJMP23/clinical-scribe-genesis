@@ -1,9 +1,9 @@
 
 import { useState, useEffect } from "react";
-import { GenerationJob } from "@/components/history/GenerationHistoryItem";
 import { useSavedFilters } from "../useSavedFilters";
 import { UseHistoryJobsFilterReturn } from "./types";
 import { AdvancedFilter } from "@/types/collaboration";
+import { GenerationJob } from "@/components/history/types";
 
 export function useHistoryJobsFilter(
   jobs: GenerationJob[],

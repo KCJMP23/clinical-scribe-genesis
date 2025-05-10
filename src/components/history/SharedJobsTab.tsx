@@ -6,8 +6,9 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Search, FilterX, Users } from "lucide-react";
 import { AdvancedSearch } from "@/components/search/AdvancedSearch";
-import { GenerationHistoryItem, GenerationJob } from "./GenerationHistoryItem";
+import { GenerationHistoryItem } from "./GenerationHistoryItem";
 import { AdvancedFilter } from "@/types/collaboration";
+import { GenerationJob } from "./types";
 
 interface SharedJobsTabProps {
   filteredJobs: GenerationJob[];

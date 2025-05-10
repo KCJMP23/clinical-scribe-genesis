@@ -5,7 +5,7 @@ import { Users } from "lucide-react";
 import { MyJobsTab } from "./MyJobsTab";
 import { SharedJobsTab } from "./SharedJobsTab";
 import { AdvancedFilter } from "@/types/collaboration";
-import { GenerationJob } from "./GenerationHistoryItem";
+import { GenerationJob } from "./types";
 
 interface HistoryTabsProps {
   activeTab: string;
