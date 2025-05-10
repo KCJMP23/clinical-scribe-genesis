@@ -10,6 +10,7 @@ import {
   FileJson,
   CloudCog,
 } from "lucide-react";
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -37,10 +38,10 @@ export function MainNavigation({
         )}
         asChild
       >
-        <a href="/dashboard">
+        <Link to="/dashboard">
           <FileText className="h-4 w-4 mr-2" />
           {!collapsed && <span>Dashboard</span>}
-        </a>
+        </Link>
       </Button>
 
       <Button
@@ -51,10 +52,10 @@ export function MainNavigation({
         )}
         asChild
       >
-        <a href="/patients">
+        <Link to="/patients">
           <Users className="h-4 w-4 mr-2" />
           {!collapsed && <span>Patients</span>}
-        </a>
+        </Link>
       </Button>
 
       <Button
@@ -65,10 +66,10 @@ export function MainNavigation({
         )}
         asChild
       >
-        <a href="/generate">
+        <Link to="/generate">
           <FileText className="h-4 w-4 mr-2" />
           {!collapsed && <span>Generate Notes</span>}
-        </a>
+        </Link>
       </Button>
 
       <Button
@@ -79,10 +80,10 @@ export function MainNavigation({
         )}
         asChild
       >
-        <a href="/history">
+        <Link to="/history">
           <History className="h-4 w-4 mr-2" />
           {!collapsed && <span>History</span>}
-        </a>
+        </Link>
       </Button>
 
       <Button
@@ -93,10 +94,10 @@ export function MainNavigation({
         )}
         asChild
       >
-        <a href="/fhir-browser">
+        <Link to="/fhir-browser">
           <FileJson className="h-4 w-4 mr-2" />
           {!collapsed && <span>FHIR Browser</span>}
-        </a>
+        </Link>
       </Button>
 
       <Button
@@ -107,10 +108,10 @@ export function MainNavigation({
         )}
         asChild
       >
-        <a href="/healthcare-api">
+        <Link to="/healthcare-api">
           <CloudCog className="h-4 w-4 mr-2" />
           {!collapsed && <span>Healthcare API</span>}
-        </a>
+        </Link>
       </Button>
 
       <Button
@@ -121,10 +122,10 @@ export function MainNavigation({
         )}
         asChild
       >
-        <a href="/database-seed">
+        <Link to="/database-seed">
           <Database className="h-4 w-4 mr-2" />
           {!collapsed && <span>Data Generation</span>}
-        </a>
+        </Link>
       </Button>
 
       <Button
@@ -135,10 +136,10 @@ export function MainNavigation({
         )}
         asChild
       >
-        <a href="/settings">
+        <Link to="/settings">
           <Settings className="h-4 w-4 mr-2" />
           {!collapsed && <span>Settings</span>}
-        </a>
+        </Link>
       </Button>
     </div>
   );

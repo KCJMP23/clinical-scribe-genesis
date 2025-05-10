@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/command";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Search, UserCircle, Terminal } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { CliDialog } from "./CliDialog";
@@ -63,7 +63,7 @@ export function Header() {
 
   const handleSelectPatient = (patientId: string) => {
     setOpen(false);
-    navigate(`/patients/${patientId}`);
+    navigate(`/patient/${patientId}`);
   };
 
   return (

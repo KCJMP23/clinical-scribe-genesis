@@ -1,6 +1,5 @@
 
-import { RouterProvider, createBrowserRouter } from "react-router-dom";
-import Index from "./pages/Index";
+import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import Dashboard from "./pages/Dashboard";
 import Patients from "./pages/Patients";
 import PatientDetail from "./pages/PatientDetail";
@@ -21,60 +20,60 @@ import { Layout } from './components/layout/Layout';
 const router = createBrowserRouter([
   {
     path: "/",
-    element: <Layout><Dashboard /></Layout>,
+    element: <Dashboard />,
     errorElement: <NotFound />,
   },
   {
     path: "/dashboard",
-    element: <Layout><Dashboard /></Layout>,
+    element: <Dashboard />,
   },
   {
     path: "/patients",
-    element: <Layout><Patients /></Layout>,
+    element: <Patients />,
   },
   {
     path: "/patient/:id",
-    element: <Layout><PatientDetail /></Layout>,
+    element: <PatientDetail />,
   },
   {
     path: "/patient-enhanced/:id",
-    element: <Layout><PatientEnhanced /></Layout>,
+    element: <PatientEnhanced />,
   },
   {
     path: "/generate",
-    element: <Layout><Generate /></Layout>,
+    element: <Generate />,
   },
   {
     path: "/generator",
-    element: <Layout><NoteGeneration /></Layout>,
+    element: <NoteGeneration />,
   },
   {
     path: "/fhir-browser",
-    element: <Layout><FhirBrowser /></Layout>,
+    element: <FhirBrowser />,
   },
   {
     path: "/healthcare-api",
-    element: <Layout><HealthcareAPI /></Layout>,
+    element: <HealthcareAPI />,
   },
   {
     path: "/settings",
-    element: <Layout><Settings /></Layout>,
+    element: <Settings />,
   },
   {
     path: "/profile",
-    element: <Layout><Profile /></Layout>,
+    element: <Profile />,
   },
   {
     path: "/history",
-    element: <Layout><History /></Layout>,
+    element: <History />,
   },
   {
     path: "/job/:id",
-    element: <Layout><JobDetails /></Layout>,
+    element: <JobDetails />,
   },
   {
     path: "/database-seed",
-    element: <Layout><DatabaseSeed /></Layout>,
+    element: <DatabaseSeed />,
   },
   {
     path: "/auth",
@@ -88,7 +87,9 @@ const router = createBrowserRouter([
 
 function App() {
   return (
-    <RouterProvider router={router} />
+    <Layout>
+      <RouterProvider router={router} />
+    </Layout>
   );
 }
 
