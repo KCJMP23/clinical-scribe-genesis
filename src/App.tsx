@@ -1,5 +1,6 @@
 
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
+import { Layout } from './components/layout/Layout';
 import Dashboard from "./pages/Dashboard";
 import Patients from "./pages/Patients";
 import PatientDetail from "./pages/PatientDetail";
@@ -15,65 +16,126 @@ import NotFound from "./pages/NotFound";
 import DatabaseSeed from "./pages/DatabaseSeed";
 import Auth from "./pages/Auth";
 import FhirBrowser from "./pages/FhirBrowser";
-import { Layout } from './components/layout/Layout';
+import Index from "./pages/Index";
 
+// Create router with layout wrapper for each route
 const router = createBrowserRouter([
   {
     path: "/",
-    element: <Dashboard />,
-    errorElement: <NotFound />,
+    element: (
+      <Layout>
+        <Index />
+      </Layout>
+    ),
+    errorElement: (
+      <Layout>
+        <NotFound />
+      </Layout>
+    ),
   },
   {
     path: "/dashboard",
-    element: <Dashboard />,
+    element: (
+      <Layout>
+        <Dashboard />
+      </Layout>
+    ),
   },
   {
     path: "/patients",
-    element: <Patients />,
+    element: (
+      <Layout>
+        <Patients />
+      </Layout>
+    ),
   },
   {
     path: "/patient/:id",
-    element: <PatientDetail />,
+    element: (
+      <Layout>
+        <PatientDetail />
+      </Layout>
+    ),
   },
   {
     path: "/patient-enhanced/:id",
-    element: <PatientEnhanced />,
+    element: (
+      <Layout>
+        <PatientEnhanced />
+      </Layout>
+    ),
   },
   {
     path: "/generate",
-    element: <Generate />,
+    element: (
+      <Layout>
+        <Generate />
+      </Layout>
+    ),
   },
   {
     path: "/generator",
-    element: <NoteGeneration />,
+    element: (
+      <Layout>
+        <NoteGeneration />
+      </Layout>
+    ),
   },
   {
     path: "/fhir-browser",
-    element: <FhirBrowser />,
+    element: (
+      <Layout>
+        <FhirBrowser />
+      </Layout>
+    ),
   },
   {
     path: "/healthcare-api",
-    element: <HealthcareAPI />,
+    element: (
+      <Layout>
+        <HealthcareAPI />
+      </Layout>
+    ),
   },
   {
     path: "/settings",
-    element: <Settings />,
+    element: (
+      <Layout>
+        <Settings />
+      </Layout>
+    ),
   },
   {
     path: "/profile",
-    element: <Profile />,
+    element: (
+      <Layout>
+        <Profile />
+      </Layout>
+    ),
   },
   {
     path: "/history",
-    element: <History />,
+    element: (
+      <Layout>
+        <History />
+      </Layout>
+    ),
   },
   {
     path: "/job/:id",
-    element: <JobDetails />,
+    element: (
+      <Layout>
+        <JobDetails />
+      </Layout>
+    ),
   },
   {
     path: "/database-seed",
-    element: <DatabaseSeed />,
+    element: (
+      <Layout>
+        <DatabaseSeed />
+      </Layout>
+    ),
   },
   {
     path: "/auth",
@@ -81,16 +143,16 @@ const router = createBrowserRouter([
   },
   {
     path: "*",
-    element: <NotFound />,
+    element: (
+      <Layout>
+        <NotFound />
+      </Layout>
+    ),
   },
 ]);
 
 function App() {
-  return (
-    <Layout>
-      <RouterProvider router={router} />
-    </Layout>
-  );
+  return <RouterProvider router={router} />;
 }
 
 export default App;
