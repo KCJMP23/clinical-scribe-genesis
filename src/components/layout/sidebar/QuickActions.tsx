@@ -17,7 +17,7 @@ export function QuickActions() {
       <SidebarGroupContent>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton asChild>
+            <SidebarMenuButton asChild className="hover:bg-white/10">
               <Link to="/patients/search" className="flex items-center gap-3 text-white hover:text-white">
                 <Search className="h-5 w-5 text-brand-bright-blue" />
                 <span>Search Patients</span>
@@ -25,7 +25,7 @@ export function QuickActions() {
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton asChild>
+            <SidebarMenuButton asChild className="hover:bg-white/10">
               <Link to="/patients/new" className="flex items-center gap-3 text-white hover:text-white">
                 <PlusCircle className="h-5 w-5 text-brand-bright-blue" />
                 <span>Add New Patient</span>

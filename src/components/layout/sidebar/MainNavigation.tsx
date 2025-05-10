@@ -32,7 +32,7 @@ export function MainNavigation({
       <Button
         variant={isActive("/dashboard") ? "default" : "ghost"}
         className={cn(
-          "justify-start",
+          "justify-start text-white hover:text-white hover:bg-white/10",
           collapsed && "justify-center"
         )}
         asChild
@@ -46,7 +46,7 @@ export function MainNavigation({
       <Button
         variant={isActive("/patients") ? "default" : "ghost"}
         className={cn(
-          "justify-start",
+          "justify-start text-white hover:text-white hover:bg-white/10",
           collapsed && "justify-center"
         )}
         asChild
@@ -60,7 +60,7 @@ export function MainNavigation({
       <Button
         variant={isActive("/generate") ? "default" : "ghost"}
         className={cn(
-          "justify-start",
+          "justify-start text-white hover:text-white hover:bg-white/10",
           collapsed && "justify-center"
         )}
         asChild
@@ -74,7 +74,7 @@ export function MainNavigation({
       <Button
         variant={isActive("/history") ? "default" : "ghost"}
         className={cn(
-          "justify-start",
+          "justify-start text-white hover:text-white hover:bg-white/10",
           collapsed && "justify-center"
         )}
         asChild
@@ -88,7 +88,7 @@ export function MainNavigation({
       <Button
         variant={isActive("/fhir-browser") ? "default" : "ghost"}
         className={cn(
-          "justify-start",
+          "justify-start text-white hover:text-white hover:bg-white/10",
           collapsed && "justify-center"
         )}
         asChild
@@ -102,7 +102,7 @@ export function MainNavigation({
       <Button
         variant={isActive("/healthcare-api") ? "default" : "ghost"}
         className={cn(
-          "justify-start",
+          "justify-start text-white hover:text-white hover:bg-white/10",
           collapsed && "justify-center"
         )}
         asChild
@@ -116,7 +116,7 @@ export function MainNavigation({
       <Button
         variant={isActive("/database-seed") ? "default" : "ghost"}
         className={cn(
-          "justify-start",
+          "justify-start text-white hover:text-white hover:bg-white/10",
           collapsed && "justify-center"
         )}
         asChild
@@ -130,7 +130,7 @@ export function MainNavigation({
       <Button
         variant={isActive("/settings") ? "default" : "ghost"}
         className={cn(
-          "justify-start",
+          "justify-start text-white hover:text-white hover:bg-white/10",
           collapsed && "justify-center"
         )}
         asChild

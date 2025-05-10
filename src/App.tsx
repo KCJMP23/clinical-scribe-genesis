@@ -21,60 +21,60 @@ import { Layout } from './components/layout/Layout';
 const router = createBrowserRouter([
   {
     path: "/",
-    element: <Dashboard />,
+    element: <Layout><Dashboard /></Layout>,
     errorElement: <NotFound />,
   },
   {
     path: "/dashboard",
-    element: <Dashboard />,
+    element: <Layout><Dashboard /></Layout>,
   },
   {
     path: "/patients",
-    element: <Patients />,
+    element: <Layout><Patients /></Layout>,
   },
   {
     path: "/patient/:id",
-    element: <PatientDetail />,
+    element: <Layout><PatientDetail /></Layout>,
   },
   {
     path: "/patient-enhanced/:id",
-    element: <PatientEnhanced />,
+    element: <Layout><PatientEnhanced /></Layout>,
   },
   {
     path: "/generate",
-    element: <Generate />,
+    element: <Layout><Generate /></Layout>,
   },
   {
     path: "/generator",
-    element: <NoteGeneration />,
+    element: <Layout><NoteGeneration /></Layout>,
   },
   {
     path: "/fhir-browser",
-    element: <FhirBrowser />,
+    element: <Layout><FhirBrowser /></Layout>,
   },
   {
     path: "/healthcare-api",
-    element: <HealthcareAPI />,
+    element: <Layout><HealthcareAPI /></Layout>,
   },
   {
     path: "/settings",
-    element: <Settings />,
+    element: <Layout><Settings /></Layout>,
   },
   {
     path: "/profile",
-    element: <Profile />,
+    element: <Layout><Profile /></Layout>,
   },
   {
     path: "/history",
-    element: <History />,
+    element: <Layout><History /></Layout>,
   },
   {
     path: "/job/:id",
-    element: <JobDetails />,
+    element: <Layout><JobDetails /></Layout>,
   },
   {
     path: "/database-seed",
-    element: <DatabaseSeed />,
+    element: <Layout><DatabaseSeed /></Layout>,
   },
   {
     path: "/auth",
