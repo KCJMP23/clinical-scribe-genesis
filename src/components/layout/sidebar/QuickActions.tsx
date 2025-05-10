@@ -18,7 +18,7 @@ export function QuickActions() {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton asChild className="hover:bg-white/10">
-              <Link to="/patients" className="flex items-center gap-3 text-white hover:text-white">
+              <Link to="/search" className="flex items-center gap-3 text-white hover:text-white">
                 <Search className="h-5 w-5 text-brand-bright-blue" />
                 <span>Search Patients</span>
               </Link>

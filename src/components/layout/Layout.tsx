@@ -16,7 +16,7 @@ export function Layout({ children }: LayoutProps) {
         <div className="flex flex-1 w-full">
           <AppSidebar />
           <main className="flex-1 overflow-y-auto bg-background p-4 md:p-6">
-            <div className="max-w-7xl mx-auto">
+            <div className="mx-auto w-full max-w-6xl">
               {children}
             </div>
           </main>

@@ -17,6 +17,7 @@ import DatabaseSeed from "./pages/DatabaseSeed";
 import Auth from "./pages/Auth";
 import FhirBrowser from "./pages/FhirBrowser";
 import Index from "./pages/Index";
+import SearchResults from "./pages/SearchResults";
 
 // Create router with layout wrapper for each route
 const router = createBrowserRouter([
@@ -134,6 +135,29 @@ const router = createBrowserRouter([
     element: (
       <Layout>
         <DatabaseSeed />
+      </Layout>
+    ),
+  },
+  {
+    path: "/search",
+    element: (
+      <Layout>
+        <SearchResults />
+      </Layout>
+    ),
+  },
+  {
+    path: "/patients/new",
+    element: (
+      <Layout>
+        <div className="space-y-6">
+          <h1 className="text-2xl font-bold">Add New Patient</h1>
+          <p className="text-muted-foreground">Create a new patient record</p>
+          {/* This is a placeholder. The actual component would be implemented separately */}
+          <div className="border rounded-lg p-6">
+            <p className="text-center text-muted-foreground">Patient form would go here</p>
+          </div>
+        </div>
       </Layout>
     ),
   },

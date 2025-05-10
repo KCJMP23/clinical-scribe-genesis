@@ -36,7 +36,7 @@ export function RecentNotes() {
         <h2 className="text-xs font-medium text-white/80">Recent Notes</h2>
         <p className="text-xs text-white/60">No recent notes found.</p>
         <Button asChild variant="ghost" size="sm" className="w-full justify-start text-white hover:text-white hover:bg-white/10">
-          <Link to="/note-generation">
+          <Link to="/generator">
             <FileEdit className="mr-2 h-4 w-4" />
             Create a note
           </Link>
@@ -57,7 +57,7 @@ export function RecentNotes() {
             size="sm"
             className="w-full justify-start text-xs text-white hover:text-white hover:bg-white/10"
           >
-            <Link to={`/patients/${note.patient_id}`}>
+            <Link to={`/patient/${note.patient_id}`}>
               <FileText className="mr-2 h-4 w-4" />
               <span className="truncate flex-1 text-left">
                 {note.patient_name ? note.patient_name : "Patient"} - {note.type}
@@ -72,7 +72,7 @@ export function RecentNotes() {
         ))}
       </div>
       <Button asChild variant="ghost" size="sm" className="w-full justify-start text-white hover:text-white hover:bg-white/10">
-        <Link to="/db-seed">
+        <Link to="/database-seed">
           <FileEdit className="mr-2 h-4 w-4" />
           Seed Sample Data
         </Link>
