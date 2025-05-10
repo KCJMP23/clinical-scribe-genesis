@@ -20,7 +20,7 @@ import FhirBrowser from "./pages/FhirBrowser";
 const router = createBrowserRouter([
   {
     path: "/",
-    element: <Index />,
+    element: <Dashboard />,
     errorElement: <NotFound />,
   },
   {
