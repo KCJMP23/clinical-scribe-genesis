@@ -72,9 +72,9 @@ export function RecentNotes() {
         ))}
       </div>
       <Button asChild variant="ghost" size="sm" className="w-full justify-start text-white hover:text-white hover:bg-white/10">
-        <Link to="/database-seed">
+        <Link to="/generator">
           <FileEdit className="mr-2 h-4 w-4" />
-          Seed Sample Data
+          Create a note
         </Link>
       </Button>
     </div>

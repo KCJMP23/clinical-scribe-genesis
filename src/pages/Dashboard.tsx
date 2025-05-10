@@ -37,15 +37,15 @@ export default function Dashboard() {
   }, []);
   
   return (
-    <div className="page-container">
-      <div className="page-header">
-        <h1 className="page-title">Dashboard</h1>
-        <p className="page-description">
+    <div className="space-y-6 max-w-screen-xl mx-auto">
+      <div className="mb-6">
+        <h1 className="text-2xl font-bold">Dashboard</h1>
+        <p className="text-muted-foreground">
           Overview of your clinical notes generation activity
         </p>
       </div>
       
-      <div className="content-section">
+      <div className="space-y-6">
         {syntheaStatus !== 'checking' && (
           <Alert variant={syntheaStatus === 'available' ? "default" : "warning"}>
             <div className="flex items-center">

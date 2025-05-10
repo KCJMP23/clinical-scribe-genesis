@@ -10,7 +10,7 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import { Search, UserCircle, Terminal, Plus, FileText } from "lucide-react";
+import { Search, UserCircle, FileText, Plus, Terminal } from "lucide-react";
 import { useNavigate, Link } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -74,7 +74,7 @@ export function Header() {
 
   return (
     <header className="border-b bg-background/80 backdrop-blur-md sticky top-0 z-10">
-      <div className="flex h-14 sm:h-16 items-center gap-2 px-4">
+      <div className="flex h-14 sm:h-16 items-center px-4">
         {/* Left section with mobile sidebar trigger */}
         <div className="flex-shrink-0">
           {isMobile && <SidebarTrigger />}
@@ -108,7 +108,7 @@ export function Header() {
                   variant="ghost"
                   size="icon"
                   className="h-9 w-9"
-                  onClick={() => navigate('/generate')}
+                  onClick={() => navigate('/generator')}
                 >
                   <FileText className="h-5 w-5" />
                 </Button>

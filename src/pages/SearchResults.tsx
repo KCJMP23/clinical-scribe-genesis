@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
-import { Search, FileText, User } from "lucide-react";
+import { Search, FileText, User, Pill, Activity } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 interface SearchResult {
@@ -72,29 +72,29 @@ export default function SearchResults() {
       const formattedResults: SearchResult[] = [
         ...(patients || []).map((patient) => ({
           id: patient.id,
-          type: 'patient',
+          type: 'patient' as const,
           title: `${patient.first_name} ${patient.last_name}`,
           description: `MRN: ${patient.mrn} | ${patient.gender} | DOB: ${new Date(patient.date_of_birth).toLocaleDateString()}`,
           path: `/patient/${patient.id}`,
         })),
         ...(notes || []).map((note) => ({
           id: note.id,
-          type: 'note',
-          title: note.title,
+          type: 'note' as const,
+          title: note.title || 'Untitled Note',
           description: `${note.type} | ${new Date(note.created_at).toLocaleDateString()}`,
           path: `/patient/${note.patient_id}?note=${note.id}`,
           matchedContent: highlightText(note.content, searchQuery),
         })),
         ...(medications || []).map((medication) => ({
           id: medication.id,
-          type: 'medication',
+          type: 'medication' as const,
           title: medication.name,
           description: `Dosage: ${medication.dosage}`,
           path: `/patient/${medication.patient_id}`,
         })),
         ...(conditions || []).map((condition) => ({
           id: condition.id,
-          type: 'condition',
+          type: 'condition' as const,
           title: condition.name,
           description: `Status: ${condition.status}`,
           path: `/patient/${condition.patient_id}`,
@@ -113,7 +113,6 @@ export default function SearchResults() {
     if (!text) return '';
     
     const regex = new RegExp(`(${query})`, 'gi');
-    const parts = text.split(regex);
     
     // Find the context around the match
     const matchIndex = text.toLowerCase().indexOf(query.toLowerCase());
@@ -193,6 +192,8 @@ export default function SearchResults() {
                         <CardTitle className="flex items-center">
                           {result.type === 'patient' && <User className="mr-2 h-5 w-5 text-blue-500" />}
                           {result.type === 'note' && <FileText className="mr-2 h-5 w-5 text-green-500" />}
+                          {result.type === 'medication' && <Pill className="mr-2 h-5 w-5 text-orange-500" />}
+                          {result.type === 'condition' && <Activity className="mr-2 h-5 w-5 text-red-500" />}
                           {result.title}
                         </CardTitle>
                         <CardDescription>{result.description}</CardDescription>

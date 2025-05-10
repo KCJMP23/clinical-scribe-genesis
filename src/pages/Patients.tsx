@@ -31,7 +31,7 @@ const Patients = () => {
   const activeFilterCount = Object.keys(activeFilters).length;
 
   return (
-    <div className="container py-4 px-0 md:py-6 max-w-screen-xl mx-auto">
+    <div className="page-container">
       <div className="flex flex-col md:flex-row md:items-center justify-between mb-6 gap-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold">Patients</h1>
