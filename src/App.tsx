@@ -1,3 +1,4 @@
+
 import { RouterProvider, createBrowserRouter } from "react-router-dom";
 import Index from "./pages/Index";
 import Dashboard from "./pages/Dashboard";
@@ -48,7 +49,7 @@ const router = createBrowserRouter([
   },
   {
     path: "/fhir-browser",
-    element: <FhirBrowser />, // Add the new FHIR browser page
+    element: <FhirBrowser />,
   },
   {
     path: "/healthcare-api",
