@@ -2,7 +2,6 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { Layout } from "@/components/layout/Layout";
 import { ShareJobDialog } from "@/components/collaboration/ShareJobDialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { JobDetailsHeader } from "@/components/jobs/JobDetailsHeader";
@@ -45,17 +44,13 @@ const JobDetails = () => {
 
   if (loading) {
     return (
-      <Layout>
-        <JobDetailsLoading />
-      </Layout>
+      <JobDetailsLoading />
     );
   }
 
   if (!job) {
     return (
-      <Layout>
-        <JobNotFound />
-      </Layout>
+      <JobNotFound />
     );
   }
 
@@ -70,21 +65,19 @@ const JobDetails = () => {
   const patientCount = patientIds.length;
 
   return (
-    <Layout>
-      <div className="page-container">
-        <JobDetailsHeader 
-          job={job} 
-          onShareClick={() => setShareDialogOpen(true)}
-        />
+    <div className="page-container">
+      <JobDetailsHeader 
+        job={job} 
+        onShareClick={() => setShareDialogOpen(true)}
+      />
 
-        <JobProgressCard job={job} />
-        
-        <JobDetailsTabs 
-          job={job} 
-          patientIds={patientIds} 
-          patientCount={patientCount}
-        />
-      </div>
+      <JobProgressCard job={job} />
+      
+      <JobDetailsTabs 
+        job={job} 
+        patientIds={patientIds} 
+        patientCount={patientCount}
+      />
       
       {/* Share dialog */}
       <ShareJobDialog
@@ -93,7 +86,7 @@ const JobDetails = () => {
         onClose={() => setShareDialogOpen(false)}
         currentUser={user}
       />
-    </Layout>
+    </div>
   );
 };
 

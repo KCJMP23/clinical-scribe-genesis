@@ -1,7 +1,6 @@
 
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -42,51 +41,49 @@ const History = () => {
   };
 
   return (
-    <Layout>
-      <div className="page-container">
-        <div className="page-header flex flex-col md:flex-row md:items-center justify-between gap-4 md:gap-0">
-          <div>
-            <h1 className="page-title">Generation History</h1>
-            <p className="page-description">View and manage your previous generation jobs</p>
-          </div>
-          <Button onClick={() => navigate('/generate')}>
-            <Plus className="mr-2 h-4 w-4" />
-            New Generation
-          </Button>
+    <div className="page-container">
+      <div className="page-header flex flex-col md:flex-row md:items-center justify-between gap-4 md:gap-0">
+        <div>
+          <h1 className="page-title">Generation History</h1>
+          <p className="page-description">View and manage your previous generation jobs</p>
         </div>
-        
-        {/* Share job dialog */}
-        {selectedJobId && (
-          <ShareJobDialog
-            jobId={selectedJobId}
-            isOpen={shareJobDialogOpen}
-            onClose={() => setShareJobDialogOpen(false)}
-            currentUser={user}
-          />
-        )}
-
-        {/* History tabs */}
-        <HistoryTabs
-          activeTab={activeTab}
-          jobs={jobs}
-          sharedJobs={sharedJobs}
-          filteredJobs={filteredJobs}
-          searchTerm={searchTerm}
-          activeFilters={activeFilters}
-          savedFilters={savedFilters}
-          loading={loading}
-          loadingShared={loadingShared}
-          onTabChange={handleTabChange}
-          onClearSearch={handleClearSearch}
-          onViewDetails={handleViewDetails}
-          onShareClick={handleOpenShareDialog}
-          onSearch={handleSearch}
-          onSaveFilter={handleSaveFilter}
-          user={user}
-        />
+        <Button onClick={() => navigate('/generate')}>
+          <Plus className="mr-2 h-4 w-4" />
+          New Generation
+        </Button>
       </div>
-    </Layout>
+      
+      {/* Share job dialog */}
+      {selectedJobId && (
+        <ShareJobDialog
+          jobId={selectedJobId}
+          isOpen={shareJobDialogOpen}
+          onClose={() => setShareJobDialogOpen(false)}
+          currentUser={user}
+        />
+      )}
+
+      {/* History tabs */}
+      <HistoryTabs
+        activeTab={activeTab}
+        jobs={jobs}
+        sharedJobs={sharedJobs}
+        filteredJobs={filteredJobs}
+        searchTerm={searchTerm}
+        activeFilters={activeFilters}
+        savedFilters={savedFilters}
+        loading={loading}
+        loadingShared={loadingShared}
+        onTabChange={handleTabChange}
+        onClearSearch={handleClearSearch}
+        onViewDetails={handleViewDetails}
+        onShareClick={handleOpenShareDialog}
+        onSearch={handleSearch}
+        onSaveFilter={handleSaveFilter}
+        user={user}
+      />
+    </div>
   );
-};
+}
 
 export default History;

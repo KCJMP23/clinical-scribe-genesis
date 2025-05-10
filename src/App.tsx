@@ -16,6 +16,7 @@ import NotFound from "./pages/NotFound";
 import DatabaseSeed from "./pages/DatabaseSeed";
 import Auth from "./pages/Auth";
 import FhirBrowser from "./pages/FhirBrowser";
+import { Layout } from './components/layout/Layout';
 
 const router = createBrowserRouter([
   {
@@ -86,7 +87,9 @@ const router = createBrowserRouter([
 ]);
 
 function App() {
-  return <RouterProvider router={router} />;
+  return (
+    <RouterProvider router={router} />
+  );
 }
 
 export default App;
