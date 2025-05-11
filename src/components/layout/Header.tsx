@@ -44,19 +44,20 @@ export function Header() {
     <header className="border-b bg-background/80 backdrop-blur-md sticky top-0 z-40">
       <div className="flex h-14 sm:h-16 items-center px-4 max-w-screen-2xl mx-auto w-full">
         {/* Left section with mobile sidebar trigger */}
-        <div className="flex-shrink-0 w-12">
+        <div className="flex-shrink-0 md:w-[16rem] w-12 flex justify-center md:justify-start">
           {isMobile && <SidebarTrigger />}
+          {!isMobile && <div className="hidden md:block text-lg font-bold">INTELLIC</div>}
         </div>
         
-        {/* Center section with search - fixed width to prevent overlap */}
-        <div className="flex-1 flex justify-center max-w-xl mx-auto px-4">
-          <div className="w-full">
+        {/* Center section with search - now properly spaced */}
+        <div className="flex-1 flex justify-center max-w-xl mx-auto">
+          <div className="w-full px-2 md:px-4">
             <SearchBar onOpenSearchDialog={() => setOpen(true)} />
           </div>
         </div>
         
         {/* Right section with quick actions, notifications and profile */}
-        <div className="flex items-center gap-2 ml-2">
+        <div className="flex items-center gap-2 ml-2 md:w-[16rem] justify-end">
           {/* Add any quick actions */}
           <HeaderQuickActions />
           
