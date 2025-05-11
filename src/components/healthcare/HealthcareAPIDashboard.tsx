@@ -8,12 +8,12 @@ export function HealthcareAPIDashboard() {
     <div className="grid md:grid-cols-2 gap-6">
       <Card>
         <CardHeader className="pb-2">
-          <CardTitle className="text-xl">Healthcare API Overview</CardTitle>
+          <CardTitle className="text-xl">INTELLIC Healthcare API Overview</CardTitle>
           <CardDescription>Access and manage healthcare data securely</CardDescription>
         </CardHeader>
         <CardContent>
           <p className="text-sm text-muted-foreground mb-4">
-            The Google Healthcare API provides industry-standard protocols and formats for ingesting, 
+            The INTELLIC Healthcare API provides industry-standard protocols and formats for ingesting, 
             storing, analyzing, and integrating healthcare data with cloud-based applications.
           </p>
           
@@ -65,7 +65,7 @@ export function HealthcareAPIDashboard() {
       <Card className="md:col-span-2">
         <CardHeader className="pb-2">
           <CardTitle className="text-xl">Quick Start Guide</CardTitle>
-          <CardDescription>Get started with Google Healthcare API</CardDescription>
+          <CardDescription>Get started with INTELLIC Healthcare API</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
@@ -112,7 +112,7 @@ export function HealthcareAPIDashboard() {
               <div>
                 <h3 className="font-medium text-sm">Access and Analyze</h3>
                 <p className="text-sm text-muted-foreground">
-                  Use the Healthcare API to securely access and analyze your healthcare data.
+                  Use the INTELLIC Healthcare API to securely access and analyze your healthcare data.
                 </p>
               </div>
             </div>
