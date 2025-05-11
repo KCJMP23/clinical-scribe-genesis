@@ -11,7 +11,7 @@ export default function HealthcareAPI() {
   return (
     <div className="page-container">
       <div className="page-header">
-        <h1 className="page-title">Google Healthcare API</h1>
+        <h1 className="page-title">INTELLIC Healthcare API</h1>
         <p className="page-description">
           Access healthcare data with industry-standard protocols and formats
         </p>
