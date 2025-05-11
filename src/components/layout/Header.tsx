@@ -5,6 +5,7 @@ import { useState, useEffect } from "react";
 import { SearchBar } from "./SearchBar";
 import { SearchDialog } from "./SearchDialog";
 import { Bell, User } from "lucide-react";
+import { HeaderQuickActions } from "./HeaderQuickActions";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -40,22 +41,25 @@ export function Header() {
   }, []);
 
   return (
-    <header className="border-b bg-background/80 backdrop-blur-md sticky top-0 z-10">
+    <header className="border-b bg-background/80 backdrop-blur-md sticky top-0 z-40">
       <div className="flex h-14 sm:h-16 items-center px-4 max-w-screen-2xl mx-auto w-full">
         {/* Left section with mobile sidebar trigger */}
-        <div className="flex-shrink-0">
+        <div className="flex-shrink-0 w-12">
           {isMobile && <SidebarTrigger />}
         </div>
         
-        {/* Center section with search */}
-        <div className="flex-1 flex justify-center max-w-xl mx-auto">
+        {/* Center section with search - fixed width to prevent overlap */}
+        <div className="flex-1 flex justify-center max-w-xl mx-auto px-4">
           <div className="w-full">
             <SearchBar onOpenSearchDialog={() => setOpen(true)} />
           </div>
         </div>
         
-        {/* Right section with notifications and profile */}
+        {/* Right section with quick actions, notifications and profile */}
         <div className="flex items-center gap-2 ml-2">
+          {/* Add any quick actions */}
+          <HeaderQuickActions />
+          
           {/* Notification Bell */}
           <Button
             variant="ghost"

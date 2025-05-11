@@ -12,7 +12,7 @@ import { SidebarFooterContent } from "./sidebar/SidebarFooter";
 
 export function AppSidebar() {
   return (
-    <Sidebar className="border-r shadow-sm bg-[#1A1F2C]">
+    <Sidebar className="border-r shadow-sm bg-[#1A1F2C] z-30">
       <SidebarHeaderContent />
       <SidebarContent className="px-2">
         <MainNavigation />

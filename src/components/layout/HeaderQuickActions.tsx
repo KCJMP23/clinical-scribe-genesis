@@ -14,13 +14,13 @@ export function HeaderQuickActions() {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
   
-  // Don't show these on mobile as we've moved profile to header
+  // Hide on small mobile screens to save space
   if (isMobile) {
     return null;
   }
   
   return (
-    <div className="flex items-center gap-2">
+    <div className="hidden sm:flex items-center gap-2">
       <TooltipProvider>
         <Tooltip>
           <TooltipTrigger asChild>
