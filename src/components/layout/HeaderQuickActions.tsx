@@ -6,12 +6,18 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
-import { FileText, Plus, Terminal } from "lucide-react";
+import { FileText, Plus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { CliDialog } from "./CliDialog";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 export function HeaderQuickActions() {
   const navigate = useNavigate();
+  const isMobile = useIsMobile();
+  
+  // Don't show these on mobile as we've moved profile to header
+  if (isMobile) {
+    return null;
+  }
   
   return (
     <div className="flex items-center gap-2">
@@ -47,19 +53,6 @@ export function HeaderQuickActions() {
           </TooltipTrigger>
           <TooltipContent side="bottom">
             <p>Add Patient</p>
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
-      
-      <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <div>
-              <CliDialog />
-            </div>
-          </TooltipTrigger>
-          <TooltipContent side="bottom">
-            <p>Healthcare API CLI</p>
           </TooltipContent>
         </Tooltip>
       </TooltipProvider>
