@@ -1,6 +1,5 @@
 
 import { useIsMobile } from "@/hooks/use-mobile";
-import { SidebarTrigger } from "@/components/ui/sidebar";
 import { useState, useEffect } from "react";
 import { SearchBar } from "./SearchBar";
 import { SearchDialog } from "./SearchDialog";
@@ -42,14 +41,15 @@ export function Header() {
 
   return (
     <header className="border-b bg-background/80 backdrop-blur-md sticky top-0 z-40">
-      <div className="flex h-14 sm:h-16 items-center px-4 max-w-screen-2xl mx-auto w-full">
-        {/* Left section with mobile sidebar trigger */}
-        <div className="flex-shrink-0 md:w-[16rem] w-12 flex justify-center md:justify-start">
-          {isMobile && <SidebarTrigger />}
-          {!isMobile && <div className="hidden md:block text-lg font-bold">INTELLIC</div>}
-        </div>
+      <div className="flex h-14 sm:h-16 items-center px-4 w-full">
+        {/* No sidebar trigger needed here as sidebar is always visible */}
         
-        {/* Center section with search - now properly spaced */}
+        {/* Logo for mobile (optional) */}
+        {isMobile && (
+          <div className="text-lg font-bold mr-4">INTELLIC</div>
+        )}
+        
+        {/* Center section with search - properly spaced */}
         <div className="flex-1 flex justify-center max-w-xl mx-auto">
           <div className="w-full px-2 md:px-4">
             <SearchBar onOpenSearchDialog={() => setOpen(true)} />
@@ -57,7 +57,7 @@ export function Header() {
         </div>
         
         {/* Right section with quick actions, notifications and profile */}
-        <div className="flex items-center gap-2 ml-2 md:w-[16rem] justify-end">
+        <div className="flex items-center gap-2 ml-2 justify-end">
           {/* Add any quick actions */}
           <HeaderQuickActions />
           

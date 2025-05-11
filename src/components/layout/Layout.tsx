@@ -12,14 +12,19 @@ export function Layout({ children }: LayoutProps) {
   return (
     <SidebarProvider>
       <div className="min-h-screen flex flex-col w-full">
-        <Header />
         <div className="flex flex-1 w-full">
+          {/* Sidebar - full height */}
           <AppSidebar />
-          <main className="flex-1 overflow-y-auto bg-background p-4 md:p-6">
-            <div className="max-w-screen-2xl mx-auto w-full">
-              {children}
-            </div>
-          </main>
+          
+          {/* Main content area with header and content */}
+          <div className="flex flex-col flex-1">
+            <Header />
+            <main className="flex-1 overflow-y-auto bg-background p-4 md:p-6">
+              <div className="max-w-screen-2xl mx-auto w-full">
+                {children}
+              </div>
+            </main>
+          </div>
         </div>
       </div>
     </SidebarProvider>
