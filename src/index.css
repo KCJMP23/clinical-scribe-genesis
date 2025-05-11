@@ -34,6 +34,9 @@
     --ring: 240 10% 3.9%;
  
     --radius: 0.5rem;
+
+    --brand-dark-purple: 222 22% 14%;
+    --brand-bright-blue: 189 76% 49%;
   }
  
   .dark {
@@ -79,7 +82,7 @@
 
 @layer components {
   .page-container {
-    @apply max-w-screen-2xl mx-auto w-full px-4;
+    @apply max-w-screen-2xl w-full px-4;
   }
   
   .page-header {

@@ -9,7 +9,7 @@ export function SidebarHeaderContent() {
       <div className="flex h-full items-center px-4">
         <div className="flex items-center gap-2">
           <div className="h-8 w-8 rounded-full bg-white flex items-center justify-center">
-            <span className="font-bold text-brand-dark-purple">IC</span>
+            <span className="font-bold text-[#1A1F2C]">IC</span>
           </div>
           <span className="font-semibold text-lg text-white">INTELLIC</span>
         </div>

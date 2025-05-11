@@ -24,15 +24,15 @@ export function Header() {
 
   return (
     <header className="border-b bg-background/80 backdrop-blur-md sticky top-0 z-10">
-      <div className="flex h-14 sm:h-16 items-center px-4 max-w-screen-2xl mx-auto w-full">
+      <div className="flex h-14 sm:h-16 items-center px-4">
         {/* Left section with mobile sidebar trigger */}
         <div className="flex-shrink-0">
           {isMobile && <SidebarTrigger />}
         </div>
         
-        {/* Center section with search - adjusted for better centering */}
+        {/* Center section with search */}
         <div className="flex-1 flex justify-center max-w-xl mx-auto">
-          <div className="w-full">
+          <div className="w-full max-w-lg">
             <SearchBar onOpenSearchDialog={() => setOpen(true)} />
           </div>
         </div>

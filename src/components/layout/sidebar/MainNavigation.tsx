@@ -12,7 +12,6 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 interface MainNavigationProps extends React.HTMLAttributes<HTMLDivElement> {
   collapsed?: boolean;
@@ -69,6 +68,20 @@ export function MainNavigation({
         <Link to="/generate">
           <FileText className="h-4 w-4 mr-2" />
           {!collapsed && <span>Generate Notes</span>}
+        </Link>
+      </Button>
+
+      <Button
+        variant={isActive("/generator") ? "default" : "ghost"}
+        className={cn(
+          "justify-start text-white hover:text-white hover:bg-white/10",
+          collapsed && "justify-center"
+        )}
+        asChild
+      >
+        <Link to="/generator">
+          <FileText className="h-4 w-4 mr-2" />
+          {!collapsed && <span>Note Generation</span>}
         </Link>
       </Button>
 
