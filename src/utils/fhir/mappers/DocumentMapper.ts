@@ -51,7 +51,9 @@ export class DocumentMapper extends BaseFhirMapper {
         {
           attachment: {
             contentType: 'text/plain',
-            data: Buffer.from(noteData.content).toString('base64'),
+            // Buffer is not available in the browser. Use btoa for base64 encoding
+            // while supporting unicode strings.
+            data: btoa(unescape(encodeURIComponent(noteData.content))),
             title: noteData.title
           }
         }
